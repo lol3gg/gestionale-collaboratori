@@ -11,25 +11,25 @@
   "lang": "it",
   "icons": [
     {
-      "src": "/devology-app.png?v=3",
+      "src": "/devology-app.png?v=5",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/devology-app.png?v=3",
+      "src": "/devology-app.png?v=5",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/devology-app.png?v=3",
+      "src": "/devology-app.png?v=5",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/favicon.svg?v=3",
+      "src": "/favicon.svg?v=5",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
