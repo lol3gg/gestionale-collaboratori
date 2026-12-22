@@ -308,7 +308,8 @@ export function LoginPage() {
           {step === 'forgot' ? (
             <form className="space-y-4" onSubmit={(event) => void submitForgot(event)} noValidate>
               <p className="text-[15px] text-muted">
-                Inserisci l’email dell’account: ti manderemo un link per impostare una nuova password.
+                Usa questo percorso solo se <strong className="font-medium text-ink">non riesci ad entrare</strong>. Inserisci
+                l’email dell’account: ti manderemo un link per scegliere una nuova password.
               </p>
               <Input
                 label="Email"

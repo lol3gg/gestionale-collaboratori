@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { X } from 'lucide-react'
-import { changePassword } from '../../lib/api'
+import { setNewLoginPassword } from '../../lib/api'
 import { roleLabel } from '../../lib/labels'
-import { errorMessage, mapAuthError, validatePassword } from '../../lib/validators'
+import { errorMessage, validatePassword } from '../../lib/validators'
 import type { Profile } from '../../types'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Input'
@@ -17,7 +18,6 @@ type ProfileSheetProps = {
 
 export function ProfileSheet({ open, profile, onClose }: ProfileSheetProps) {
   const toast = useToast()
-  const [currentPassword, setCurrentPassword] = useState('')
   const [nextPassword, setNextPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -25,7 +25,6 @@ export function ProfileSheet({ open, profile, onClose }: ProfileSheetProps) {
 
   useEffect(() => {
     if (!open) return
-    setCurrentPassword('')
     setNextPassword('')
     setConfirmPassword('')
     setError(null)
@@ -54,27 +53,13 @@ export function ProfileSheet({ open, profile, onClose }: ProfileSheetProps) {
       setError('Le password non coincidono')
       return
     }
-    if (!currentPassword) {
-      setError('Inserisci la password attuale')
-      return
-    }
     setSubmitting(true)
     try {
-      await changePassword(currentPassword, nextPassword)
-      toast.success('Password aggiornata')
+      await setNewLoginPassword(nextPassword)
+      toast.success('Nuova password impostata')
       onClose()
     } catch (caught) {
-      const message = errorMessage(caught)
-      const lower = message.toLowerCase()
-      if (
-        lower.includes('invalid login') ||
-        lower.includes('email o password non corretti') ||
-        message === mapAuthError('Invalid login credentials')
-      ) {
-        setError('Password attuale non corretta')
-      } else {
-        setError(message)
-      }
+      setError(errorMessage(caught))
     } finally {
       setSubmitting(false)
     }
@@ -118,19 +103,19 @@ export function ProfileSheet({ open, profile, onClose }: ProfileSheetProps) {
           </dl>
 
           <form className="space-y-3 border-t border-line pt-5" onSubmit={(event) => void submit(event)} noValidate>
-            <h3 className="text-sm font-semibold text-ink">Cambia password</h3>
+            <h3 className="text-sm font-semibold text-ink">Nuova password</h3>
+            <p className="text-xs text-muted">
+              Non serve ricordare quella attuale finché sei dentro l’app. La vedi e la copi anche da{' '}
+              <Link to="/impostazioni" className="font-medium text-primary-700 underline-offset-2 hover:underline" onClick={onClose}>
+                Impostazioni
+              </Link>
+              .
+            </p>
             {error ? (
               <p className="rounded-xl bg-danger-bg px-3 py-2.5 text-[15px] text-danger-fg" role="alert">
                 {error}
               </p>
             ) : null}
-            <Input
-              label="Password attuale"
-              type="password"
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-            />
             <Input
               label="Nuova password"
               type="password"
@@ -139,14 +124,14 @@ export function ProfileSheet({ open, profile, onClose }: ProfileSheetProps) {
               onChange={(event) => setNextPassword(event.target.value)}
             />
             <Input
-              label="Conferma nuova password"
+              label="Ripeti nuova password"
               type="password"
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
             />
             <Button type="submit" className="w-full" loading={submitting}>
-              Aggiorna password
+              Salva nuova password
             </Button>
           </form>
         </div>

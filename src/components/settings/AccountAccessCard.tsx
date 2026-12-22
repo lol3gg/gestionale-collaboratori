@@ -78,7 +78,8 @@ export function AccountAccessCard({ profile }: AccountAccessCardProps) {
     <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
       <h2 className="text-sm font-semibold text-ink">Il tuo accesso</h2>
       <p className="mt-1 text-xs text-muted">
-        Email e password che usi per entrare nell’app (come {roleLabel(profile.role).toLowerCase()}).
+        Email e password per entrare nell’app. Se hai <strong className="font-medium text-ink">dimenticato la password</strong>{' '}
+        ma sei ancora connesso, imposta quella nuova qui sotto senza la vecchia.
       </p>
 
       <dl className="mt-4 space-y-3 text-[15px]">
