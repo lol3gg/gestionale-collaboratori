@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useDashboardStats } from '../../hooks/useDashboard'
 import { useProfile } from '../../hooks/useProfile'
-import { queryKeys } from '../../lib/api'
 import { useToast } from '../ui/Toast'
 
 const SEEN_KEY = 'gc_callback_toast_seen'
@@ -20,7 +19,11 @@ function loadSeen(): Set<string> {
 }
 
 function saveSeen(ids: Set<string>) {
-  sessionStorage.setItem(SEEN_KEY, JSON.stringify([...ids]))
+  try {
+    sessionStorage.setItem(SEEN_KEY, JSON.stringify([...ids]))
+  } catch {
+    // private mode / quota: ignora
+  }
 }
 
 /** Banner/toast in-app per richiami scaduti (una volta per azienda, poll ogni minuto). */
@@ -48,7 +51,7 @@ export function CallbackReminder() {
 
     const timer = window.setInterval(() => {
       void queryClient.invalidateQueries({
-        queryKey: queryKeys.dashboard(profile.id, profile.role),
+        queryKey: ['dashboard'],
       })
     }, 60_000)
 

@@ -10,27 +10,35 @@ import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Spinner } from '../components/ui/Spinner'
 import { useCallQueueBoard } from '../hooks/useCallQueueBoard'
+import { useDeleteCompanies } from '../hooks/useCompanies'
 import { useDashboardStats } from '../hooks/useDashboard'
 import { useProfile } from '../hooks/useProfile'
 import { CLAIM_LIMIT } from '../lib/api'
+import { COLLABORATOR_CALL_TABS } from '../lib/calls'
 import { errorMessage } from '../lib/validators'
 
 export function LeMieAziendePage() {
   const { profile, loading } = useProfile()
-  const board = useCallQueueBoard(profile)
+  const board = useCallQueueBoard(profile, { mineOnly: true, tabs: COLLABORATOR_CALL_TABS })
+  const deleteCompanies = useDeleteCompanies(profile)
+  const { setQuery } = board
   const stats = useDashboardStats(profile)
   const [searchParams] = useSearchParams()
   const qParam = searchParams.get('q') ?? ''
   const [nextMode, setNextMode] = useState(false)
 
   useEffect(() => {
-    if (qParam) board.setQuery(qParam)
-  }, [qParam, board.setQuery])
+    if (qParam) setQuery(qParam)
+  }, [qParam, setQuery])
 
   const claimedCount = stats.data?.claimedCount ?? 0
-  const claimLimit = stats.data?.claimLimit ?? CLAIM_LIMIT
+  const claimLimit =
+    profile?.role === 'admin' ? Number.MAX_SAFE_INTEGER : (stats.data?.claimLimit ?? CLAIM_LIMIT)
 
-  if (loading || !profile || board.queue.isPending) {
+  const firstLoad = board.queue.isPending && !board.queue.data
+  const refreshing = board.queue.isFetching && Boolean(board.queue.data)
+
+  if (loading || !profile || firstLoad) {
     return (
       <section>
         <PageHeader title="Le mie aziende" />
@@ -44,7 +52,10 @@ export function LeMieAziendePage() {
   if (board.queue.isError) {
     return (
       <section>
-        <PageHeader title="Le mie aziende" description="Chiama e registra gli esiti dalle schede." />
+        <PageHeader
+          title="Le mie aziende"
+          description="Le aziende che hai preso in carico. Apri una scheda con Mostra per chiamare e registrare l’esito. Per prenderne altre vai su “Tutte le aziende”."
+        />
         <EmptyState
           title="Impossibile caricare le aziende"
           description={errorMessage(board.queue.error)}
@@ -58,7 +69,7 @@ export function LeMieAziendePage() {
     <section className="overflow-x-hidden pb-24">
       <PageHeader
         title="Le mie aziende"
-        description="Apri un’azienda con Mostra per chiamare e registrare l’esito. Se era nel pool, viene presa in carico automaticamente."
+        description="Le aziende che hai preso in carico. Apri una scheda con Mostra per chiamare e registrare l’esito. Per prenderne altre vai su “Tutte le aziende”."
       />
 
       <div className="lg:hidden">
@@ -93,7 +104,12 @@ export function LeMieAziendePage() {
         />
       </div>
 
-      <CallQueueTabs tab={board.tab} counts={board.counts} onChange={board.setTab} />
+      <CallQueueTabs
+        tab={board.tab}
+        counts={board.counts}
+        onChange={board.setTab}
+        tabs={COLLABORATOR_CALL_TABS}
+      />
 
       {board.visibleTotal === 0 ? (
         <EmptyState title="Nessuna azienda in questa scheda" description="Prova un’altra scheda o allenta i filtri." />
@@ -102,7 +118,9 @@ export function LeMieAziendePage() {
           <p className="mb-3 text-sm text-muted">
             Mostro {board.visible.length} di {board.visibleTotal}
           </p>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-3">
+          <div
+            className={`grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 xl:gap-3 ${refreshing ? 'opacity-60' : ''}`}
+          >
             {board.visible.map((company) => (
               <CallCard
                 key={company.id}
@@ -121,6 +139,7 @@ export function LeMieAziendePage() {
                 onClaim={() => board.claim.mutate(company.id)}
                 onRelease={() => board.release.mutate(company.id)}
                 onUndo={(logId) => board.undo.mutate(logId)}
+                onDelete={() => deleteCompanies.mutateAsync([company.id])}
               />
             ))}
           </div>
@@ -134,7 +153,7 @@ export function LeMieAziendePage() {
         </>
       )}
 
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 md:bottom-6">
+      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-30 flex justify-center pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] md:bottom-6 md:px-4">
         <Button
           className="pointer-events-auto min-h-14 w-full max-w-lg rounded-2xl text-base font-bold shadow-lift"
           onClick={() => setNextMode(true)}
@@ -154,7 +173,14 @@ export function LeMieAziendePage() {
         }}
       />
 
-      <NextCompanyMode open={nextMode} profile={profile} onClose={() => setNextMode(false)} />
+      <NextCompanyMode
+        open={nextMode}
+        profile={profile}
+        onClose={() => setNextMode(false)}
+        onOutcomeSaved={(outcome) => {
+          if (outcome === 'non_risponde') board.setTab('da_richiamare')
+        }}
+      />
     </section>
   )
 }

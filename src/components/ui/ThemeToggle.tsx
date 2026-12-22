@@ -14,7 +14,7 @@ export function ThemeToggle({ className = '', compact = false }: ThemeToggleProp
     <button
       type="button"
       onClick={toggle}
-      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-medium text-ink shadow-sm transition duration-200 hover:border-primary-300 hover:bg-primary-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 text-sm font-medium text-ink shadow-sm transition duration-200 hover:border-primary-300 hover:bg-primary-50 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${className}`}
       aria-label={isDark ? 'Passa al tema chiaro' : 'Passa al tema scuro'}
       title={isDark ? 'Tema chiaro' : 'Tema scuro'}
     >

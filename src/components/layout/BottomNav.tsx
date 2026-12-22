@@ -13,11 +13,11 @@ function TabItem({ item, active, badgeCount }: { item: NavItem; active: boolean;
     <NavLink
       to={item.to}
       className={`relative flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 transition-colors duration-150 ${
-        active ? 'bg-primary-50 text-primary-600' : 'text-muted'
+        active ? 'bg-[var(--gc-sector-soft)] text-ink' : 'text-muted'
       }`}
     >
       {active ? (
-        <span className="absolute top-1 h-1 w-4 rounded-full bg-primary-600 transition-opacity duration-150" aria-hidden="true" />
+        <span className="absolute top-1 h-1 w-4 rounded-full bg-[var(--gc-sector-color)] transition-opacity duration-150" aria-hidden="true" />
       ) : null}
       <span className="relative">
         <item.icon className="h-5 w-5" aria-hidden="true" strokeWidth={active ? 2.25 : 1.75} />
@@ -27,7 +27,9 @@ function TabItem({ item, active, badgeCount }: { item: NavItem; active: boolean;
           </span>
         ) : null}
       </span>
-      <span className="max-w-full truncate text-center text-[11px] font-medium leading-tight">{item.label}</span>
+      <span className="max-w-[4.75rem] truncate text-center text-[10px] font-medium leading-tight sm:text-[11px]">
+        {item.shortLabel ?? item.label}
+      </span>
     </NavLink>
   )
 }
@@ -73,7 +75,7 @@ function AltroSheet({
               onClick={onClose}
               className={({ isActive }) =>
                 `flex min-h-12 items-center gap-3 rounded-xl px-4 text-[15px] font-medium transition-colors duration-150 ${
-                  isActive ? 'bg-primary-50 text-primary-700' : 'text-ink hover:bg-canvas'
+                  isActive ? 'bg-[var(--gc-sector-soft)] text-ink' : 'text-ink hover:bg-canvas'
                 }`
               }
             >
@@ -123,12 +125,12 @@ export function BottomNav() {
               type="button"
               onClick={() => setAltroOpen(true)}
               className={`relative flex min-h-11 min-w-11 flex-1 flex-col items-center justify-center gap-0.5 px-1 transition-colors duration-150 ${
-                overflowActive ? 'text-primary-600' : 'text-muted'
+                overflowActive ? 'text-ink' : 'text-muted'
               }`}
               aria-label="Altro"
             >
               {overflowActive ? (
-                <span className="absolute top-1 h-1 w-4 rounded-full bg-primary-600" aria-hidden="true" />
+                <span className="absolute top-1 h-1 w-4 rounded-full bg-[var(--gc-sector-color)]" aria-hidden="true" />
               ) : null}
               <MoreHorizontal className="h-5 w-5" aria-hidden="true" strokeWidth={overflowActive ? 2.25 : 1.75} />
               <span className="text-[11px] font-medium leading-tight">Altro</span>

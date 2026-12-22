@@ -6,19 +6,26 @@ import { Button } from '../ui/Button'
 
 type CompanyContactActionsProps = {
   phone: string
+  phoneE164?: string | null
   email: string | null
   website: string
   hugeCall?: boolean
 }
 
-export function CompanyContactActions({ phone, email, website, hugeCall }: CompanyContactActionsProps) {
+export function CompanyContactActions({
+  phone,
+  phoneE164,
+  email,
+  website,
+  hugeCall,
+}: CompanyContactActionsProps) {
   const toast = useToast()
-  const phoneLink = telHref(phone)
-  const whatsapp = waHref(phone)
+  const phoneLink = telHref(phone, phoneE164)
+  const whatsapp = waHref(phone, phoneE164)
   const site = websiteHref(website)
 
   const copyPhone = async () => {
-    const digits = internationalDigits(phone)
+    const digits = internationalDigits(phone, phoneE164)
     const text = digits ? `+${digits}` : phone
     try {
       await navigator.clipboard.writeText(text)

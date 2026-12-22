@@ -48,86 +48,93 @@
 :root {
   color-scheme: light;
 
-  --gc-canvas: #f5f7fb;
+  --gc-canvas: #fafafa;
   --gc-surface: #ffffff;
-  --gc-surface-2: #f8fafc;
-  --gc-ink: #0f172a;
-  --gc-muted: #5b6577;
-  --gc-line: #e3e8f0;
+  --gc-surface-2: #f5f5f5;
+  --gc-ink: #0a0a0a;
+  --gc-muted: #737373;
+  --gc-line: #e5e5e5;
 
-  --gc-primary-50: #eef3ff;
-  --gc-primary-100: #dce6ff;
-  --gc-primary-200: #bcd0ff;
-  --gc-primary-300: #8faeff;
-  --gc-primary-400: #5e86f7;
-  --gc-primary-500: #3d68ee;
-  --gc-primary-600: #2a52d6;
-  --gc-primary-700: #2342ae;
-  --gc-primary-800: #223c8a;
-  --gc-primary-900: #1e346e;
+  --gc-primary-50: #f5f5f5;
+  --gc-primary-100: #ebebeb;
+  --gc-primary-200: #dedede;
+  --gc-primary-300: #d4d4d4;
+  --gc-primary-400: #a3a3a3;
+  --gc-primary-500: #737373;
+  --gc-primary-600: #171717;
+  --gc-primary-700: #0a0a0a;
+  --gc-primary-800: #262626;
+  --gc-primary-900: #171717;
+  --gc-on-primary: #ffffff;
 
-  --gc-success-bg: #ecfdf3;
-  --gc-success-fg: #15803d;
+  --gc-sector-color: #737373;
+  --gc-sector-soft: #f5f5f5;
+
+  --gc-success-bg: #f5f5f5;
+  --gc-success-fg: #14532d;
   --gc-success-dot: #22c55e;
-  --gc-danger-bg: #fef3f2;
-  --gc-danger-fg: #b42318;
-  --gc-danger-dot: #f04438;
-  --gc-warning-bg: #fff7e6;
-  --gc-warning-fg: #b45309;
-  --gc-warning-dot: #f59e0b;
-  --gc-violet-bg: #f3eeff;
-  --gc-violet-fg: #6d28d9;
-  --gc-violet-dot: #8b5cf6;
-  --gc-quiet-bg: #f1f5f9;
-  --gc-quiet-fg: #475569;
-  --gc-quiet-dot: #94a3b8;
+  --gc-danger-bg: #fafafa;
+  --gc-danger-fg: #991b1b;
+  --gc-danger-dot: #dc2626;
+  --gc-warning-bg: #fafafa;
+  --gc-warning-fg: #92400e;
+  --gc-warning-dot: #d97706;
+  --gc-violet-bg: #f5f5f5;
+  --gc-violet-fg: #525252;
+  --gc-violet-dot: #737373;
+  --gc-quiet-bg: #f5f5f5;
+  --gc-quiet-fg: #525252;
+  --gc-quiet-dot: #a3a3a3;
 
-  --gc-shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 10px 28px rgb(15 23 42 / 0.05);
-  --gc-shadow-lift: 0 -8px 28px rgb(15 23 42 / 0.08);
-  --gc-glow: rgb(42 82 214 / 0.22);
+  --gc-shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 10px 28px rgb(0 0 0 / 0.04);
+  --gc-shadow-lift: 0 -8px 28px rgb(0 0 0 / 0.06);
+  --gc-glow: rgb(0 0 0 / 0.08);
 }
 
 .dark {
   color-scheme: dark;
 
-  --gc-canvas: #0b1220;
-  --gc-surface: #131b2e;
-  --gc-surface-2: #1a2438;
-  --gc-ink: #f1f5f9;
-  --gc-muted: #94a3b8;
-  --gc-line: #2a3548;
+  --gc-canvas: #0a0a0a;
+  --gc-surface: #141414;
+  --gc-surface-2: #1a1a1a;
+  --gc-ink: #fafafa;
+  --gc-muted: #a3a3a3;
+  --gc-line: #2e2e2e;
 
-  /* Scale usable on dark: solid actions stay mid-blue for white text contrast */
-  --gc-primary-50: #152038;
-  --gc-primary-100: #1a2a48;
-  --gc-primary-200: #243660;
-  --gc-primary-300: #2f4a8a;
-  --gc-primary-400: #5e86f7;
-  --gc-primary-500: #6b93ff;
-  --gc-primary-600: #5e86f7;
-  --gc-primary-700: #8faeff;
-  --gc-primary-800: #bcd0ff;
-  --gc-primary-900: #dce6ff;
+  --gc-primary-50: #1a1a1a;
+  --gc-primary-100: #262626;
+  --gc-primary-200: #3f3f3f;
+  --gc-primary-300: #525252;
+  --gc-primary-400: #737373;
+  --gc-primary-500: #a3a3a3;
+  --gc-primary-600: #f5f5f5;
+  --gc-primary-700: #ffffff;
+  --gc-primary-800: #e5e5e5;
+  --gc-primary-900: #d4d4d4;
+  --gc-on-primary: #0a0a0a;
 
-  --gc-success-bg: #0f2a1c;
+  --gc-sector-color: #a3a3a3;
+  --gc-sector-soft: #1a1a1a;
+
+  --gc-success-bg: #1a1a1a;
   --gc-success-fg: #86efac;
   --gc-success-dot: #22c55e;
-  --gc-danger-bg: #2a1312;
+  --gc-danger-bg: #1a1a1a;
   --gc-danger-fg: #fca5a5;
-  --gc-danger-dot: #f04438;
-  --gc-warning-bg: #2a210f;
+  --gc-danger-dot: #ef4444;
+  --gc-warning-bg: #1a1a1a;
   --gc-warning-fg: #fcd34d;
   --gc-warning-dot: #f59e0b;
-  --gc-violet-bg: #1e1535;
-  --gc-violet-fg: #c4b5fd;
-  --gc-violet-dot: #8b5cf6;
-  --gc-quiet-bg: #1a2438;
-  --gc-quiet-fg: #cbd5e1;
-  --gc-quiet-dot: #94a3b8;
+  --gc-violet-bg: #1a1a1a;
+  --gc-violet-fg: #d4d4d4;
+  --gc-violet-dot: #a3a3a3;
+  --gc-quiet-bg: #1a1a1a;
+  --gc-quiet-fg: #d4d4d4;
+  --gc-quiet-dot: #737373;
 
-  --gc-shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 14px 36px rgb(0 0 0 / 0.35);
-  --gc-shadow-lift: 0 -10px 36px rgb(0 0 0 / 0.45);
-  --gc-glow: rgb(94 134 247 / 0.28);
+  --gc-shadow-card: 0 1px 2px rgb(0 0 0 / 0.45), 0 14px 36px rgb(0 0 0 / 0.35);
+  --gc-shadow-lift: 0 -10px 36px rgb(0 0 0 / 0.5);
+  --gc-glow: rgb(255 255 255 / 0.06);
 }
 
 @keyframes sheet-up {
@@ -184,31 +191,54 @@ body,
   min-height: 100%;
 }
 
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    min-height: 100dvh;
+  }
+}
+
 html {
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   background:
-    linear-gradient(180deg, var(--gc-primary-50) 0%, transparent 220px),
+    linear-gradient(180deg, var(--gc-sector-soft) 0%, transparent 220px),
     var(--color-canvas);
-  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.5;
   letter-spacing: -0.015em;
   overflow-x: hidden;
+  overscroll-behavior-x: none;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 220ms ease, color 220ms ease;
+}
+
+/* fixed background spezza lo scroll su iOS: solo desktop */
+@media (hover: hover) and (pointer: fine) {
+  body {
+    background-attachment: fixed;
+  }
 }
 
 button,
 a,
 [role="button"] {
   touch-action: manipulation;
+}
+
+/* Evita zoom automatico iOS su focus (font < 16px) */
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+select,
+textarea {
+  font-size: 16px;
 }
 
 .tabular-nums {
@@ -227,9 +257,11 @@ a,
     background-color 220ms ease;
 }
 
-.card-surface:hover {
-  border-color: color-mix(in srgb, var(--color-primary-400) 28%, var(--color-line));
-  box-shadow: var(--shadow-card), 0 0 0 1px color-mix(in srgb, var(--color-primary-500) 10%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .card-surface:hover {
+    border-color: color-mix(in srgb, var(--gc-sector-color) 22%, var(--color-line));
+    box-shadow: var(--shadow-card), 0 0 0 1px color-mix(in srgb, var(--gc-sector-color) 8%, transparent);
+  }
 }
 
 .stat-card {
@@ -251,12 +283,14 @@ a,
   position: absolute;
   inset: 0 auto 0 0;
   width: 3px;
-  background: var(--stat-accent, var(--color-primary-600));
+  background: var(--stat-accent, var(--gc-sector-color));
 }
 
-.stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-card), 0 10px 28px color-mix(in srgb, var(--stat-accent, var(--color-primary-500)) 10%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-card), 0 10px 28px color-mix(in srgb, var(--stat-accent, var(--color-primary-500)) 10%, transparent);
+  }
 }
 
 .status-edge {
@@ -276,6 +310,9 @@ a,
 .status-edge-success {
   border-left-color: var(--color-success-dot);
 }
+.status-edge-info {
+  border-left-color: var(--color-primary-600);
+}
 .status-edge-danger {
   border-left-color: var(--color-danger-dot);
 }
@@ -292,7 +329,7 @@ a,
 .logo-mark--hero {
   border-radius: 22px;
   animation: logo-float 5.5s ease-in-out infinite;
-  filter: drop-shadow(0 14px 28px color-mix(in srgb, var(--color-primary-600) 28%, transparent));
+  filter: drop-shadow(0 14px 28px color-mix(in srgb, var(--gc-sector-color) 22%, transparent));
 }
 
 .logo-mark--hero .logo-glow-disc {
@@ -378,7 +415,7 @@ a,
 }
 
 .brand-gradient-text {
-  background: linear-gradient(120deg, var(--color-primary-800), var(--color-primary-500) 50%, var(--color-primary-400) 90%);
+  background: linear-gradient(120deg, var(--color-ink), var(--color-muted) 55%, var(--color-ink) 95%);
   background-size: 180% 180%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -388,12 +425,20 @@ a,
 
 .btn-primary-solid {
   background: var(--color-primary-600);
-  color: #ffffff;
+  color: var(--gc-on-primary, #ffffff);
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
 }
 
 .btn-primary-solid:hover {
   background: var(--color-primary-700);
+}
+
+.sector-progress {
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--gc-sector-color) 40%, var(--color-surface)),
+    var(--gc-sector-color)
+  );
 }
 
 .glass-panel {
@@ -422,7 +467,7 @@ a,
   width: 420px;
   height: 420px;
   border-radius: 999px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--color-primary-400) 22%, transparent), transparent 68%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--gc-sector-color) 14%, transparent), transparent 68%);
   pointer-events: none;
 }
 
@@ -433,7 +478,7 @@ a,
   width: 480px;
   height: 480px;
   border-radius: 999px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--color-primary-600) 8%, transparent), transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--gc-sector-color) 10%, transparent), transparent 70%);
   pointer-events: none;
 }
 

@@ -7,6 +7,7 @@ export type DbCompanyRow = {
   id: string
   name: string
   phone: string
+  phone_e164?: string | null
   email: string | null
   website: string
   address: string | null
@@ -23,10 +24,20 @@ export type DbCompanyRow = {
 
 type DbNoteRow = {
   id: string
-  author_id: string
+  author_id: string | null
   body: string
   created_at: string
   profiles?: { full_name: string } | { full_name: string }[] | null
+}
+
+export function displayAuthorName(
+  authorId: string | null | undefined,
+  embeddedName: string,
+  people: { id: string; full_name: string }[],
+): string {
+  const known = authorId ? people.find((person) => person.id === authorId)?.full_name : ''
+  if (known) return known
+  return embeddedName || '—'
 }
 
 function authorName(note: DbNoteRow): string {
@@ -39,7 +50,7 @@ function authorName(note: DbNoteRow): string {
 function mapNote(note: DbNoteRow): CompanyNote {
   return {
     id: note.id,
-    author_id: note.author_id,
+    author_id: note.author_id ?? '',
     author_name: authorName(note),
     body: note.body,
     created_at: note.created_at,
@@ -56,6 +67,7 @@ export function mapCompany(row: DbCompanyRow): Company {
     id: row.id,
     name: row.name,
     phone: row.phone,
+    phone_e164: row.phone_e164 ?? null,
     email: row.email,
     website: row.website,
     address: row.address,
@@ -79,7 +91,7 @@ export function mapCompanyFromUnknown(value: unknown): Company {
 export function mapCallLog(row: {
   id: string
   company_id: string
-  user_id: string
+  user_id: string | null
   outcome: string
   note: string | null
   callback_at: string | null
@@ -88,7 +100,7 @@ export function mapCallLog(row: {
   return {
     id: row.id,
     company_id: row.company_id,
-    user_id: row.user_id,
+    user_id: row.user_id ?? '',
     outcome: isCompanyStatus(row.outcome) ? row.outcome : 'da_chiamare',
     note: row.note,
     callback_at: row.callback_at,

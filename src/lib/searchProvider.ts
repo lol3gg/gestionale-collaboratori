@@ -9,7 +9,6 @@ export type NormalizedSearchHit = {
   google_place_id: string
   name: string
   phone: string
-  phone_normalized: string
   website: string
   address: string | null
   city: string

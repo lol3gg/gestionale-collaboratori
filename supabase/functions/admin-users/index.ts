@@ -14,6 +14,7 @@ type CreateInput = {
   email: string
   password: string
   role: UserRole
+  settore_ids: string[]
 }
 
 type UpdateInput = {
@@ -21,6 +22,8 @@ type UpdateInput = {
   user_id: string
   full_name: string
   role: UserRole
+  email?: string
+  settore_ids: string[]
 }
 
 type SetActiveInput = {
@@ -35,12 +38,29 @@ type ResetInput = {
   password: string
 }
 
-type ActionInput = CreateInput | UpdateInput | SetActiveInput | ResetInput
+type DeleteInput = {
+  action: 'delete'
+  user_id: string
+}
+
+type ActionInput = CreateInput | UpdateInput | SetActiveInput | ResetInput | DeleteInput
 
 type ParseResult = { ok: true; value: ActionInput } | { ok: false; error: string }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+async function revokeSessions(supabaseUrl: string, serviceKey: string, userId: string): Promise<void> {
+  const response = await fetch(`${supabaseUrl}/auth/v1/admin/users/${userId}/logout`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${serviceKey}`,
+      apikey: serviceKey,
+      'Content-Type': 'application/json',
+    },
+  })
+  if (!response.ok) console.error('admin-users: chiusura sessioni fallita', response.status)
+}
 
 function json(body: { ok?: boolean; error?: string }, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -72,13 +92,24 @@ function validateEmail(value: string): string | null {
 }
 
 function validatePassword(value: string): string | null {
-  if (value.length < 8) return 'La password deve avere almeno 8 caratteri'
+  if (value.length < 1) return 'Inserisci una password'
+  if (value.length < 6) return 'La password deve avere almeno 6 caratteri'
   if (value.length > 72) return 'La password non può superare 72 caratteri'
   return null
 }
 
 function parseRole(value: string): UserRole | null {
   return value === 'admin' || value === 'collaboratore' ? value : null
+}
+
+function parseSettoreIds(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null
+  const ids: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string' || !uuidPattern.test(item)) return null
+    if (!ids.includes(item)) ids.push(item)
+  }
+  return ids
 }
 
 function parseUserId(value: string | null): string | null {
@@ -106,6 +137,11 @@ function parseAction(body: unknown): ParseResult {
     if (passwordError) return { ok: false, error: passwordError }
     const role = parseRole(roleValue)
     if (!role) return { ok: false, error: 'Seleziona un ruolo valido' }
+    const settoreIds = role === 'admin' ? [] : parseSettoreIds(body.settore_ids)
+    if (!settoreIds) return { ok: false, error: 'Seleziona i settori' }
+    if (role === 'collaboratore' && settoreIds.length === 0) {
+      return { ok: false, error: 'Seleziona almeno un settore' }
+    }
     return {
       ok: true,
       value: {
@@ -114,6 +150,7 @@ function parseAction(body: unknown): ParseResult {
         email: email.trim().toLowerCase(),
         password,
         role,
+        settore_ids: settoreIds,
       },
     }
   }
@@ -122,12 +159,27 @@ function parseAction(body: unknown): ParseResult {
     const userId = parseUserId(readString(body, 'user_id'))
     const fullName = readString(body, 'full_name')
     const roleValue = readString(body, 'role')
+    const emailRaw = readString(body, 'email')
     if (!userId || fullName === null || roleValue === null) return { ok: false, error: 'Richiesta non valida' }
     const nameError = validateFullName(fullName)
     if (nameError) return { ok: false, error: nameError }
     const role = parseRole(roleValue)
     if (!role) return { ok: false, error: 'Seleziona un ruolo valido' }
-    return { ok: true, value: { action: 'update', user_id: userId, full_name: fullName.trim(), role } }
+    const settoreIds = role === 'admin' ? [] : parseSettoreIds(body.settore_ids)
+    if (!settoreIds) return { ok: false, error: 'Seleziona i settori' }
+    if (role === 'collaboratore' && settoreIds.length === 0) {
+      return { ok: false, error: 'Seleziona almeno un settore' }
+    }
+    let email: string | undefined
+    if (emailRaw !== null && emailRaw.trim() !== '') {
+      const emailError = validateEmail(emailRaw)
+      if (emailError) return { ok: false, error: emailError }
+      email = emailRaw.trim().toLowerCase()
+    }
+    return {
+      ok: true,
+      value: { action: 'update', user_id: userId, full_name: fullName.trim(), role, email, settore_ids: settoreIds },
+    }
   }
 
   if (action === 'set_active') {
@@ -135,6 +187,12 @@ function parseAction(body: unknown): ParseResult {
     const active = body.active
     if (!userId || typeof active !== 'boolean') return { ok: false, error: 'Richiesta non valida' }
     return { ok: true, value: { action: 'set_active', user_id: userId, active } }
+  }
+
+  if (action === 'delete') {
+    const userId = parseUserId(readString(body, 'user_id'))
+    if (!userId) return { ok: false, error: 'Richiesta non valida' }
+    return { ok: true, value: { action: 'delete', user_id: userId } }
   }
 
   if (action === 'reset_password') {
@@ -208,6 +266,30 @@ Deno.serve(async (req) => {
     if (!parsed.ok) return json({ error: parsed.error }, 400)
     const input = parsed.value
 
+    const syncSettori = async (userId: string, role: UserRole, settoreIds: string[]): Promise<Response | null> => {
+      if (role === 'admin') {
+        const { error } = await adminClient.from('collaboratore_settori').delete().eq('user_id', userId)
+        if (error) return json({ error: 'Impossibile aggiornare i settori' }, 500)
+        return null
+      }
+      const { data: rows, error: readError } = await adminClient
+        .from('settori')
+        .select('id')
+        .in('id', settoreIds)
+        .eq('attivo', true)
+      if (readError) return json({ error: 'Impossibile verificare i settori' }, 500)
+      if ((rows ?? []).length !== settoreIds.length) {
+        return json({ error: 'Uno o più settori non sono attivi' }, 400)
+      }
+      const { error: deleteError } = await adminClient.from('collaboratore_settori').delete().eq('user_id', userId)
+      if (deleteError) return json({ error: 'Impossibile aggiornare i settori' }, 500)
+      const { error: insertError } = await adminClient
+        .from('collaboratore_settori')
+        .insert(settoreIds.map((settoreId) => ({ user_id: userId, settore_id: settoreId })))
+      if (insertError) return json({ error: 'Impossibile assegnare i settori' }, 500)
+      return null
+    }
+
     const ensureProfile = async (userId: string): Promise<Response | null> => {
       const { data, error } = await adminClient.from('profiles').select('id').eq('id', userId).maybeSingle()
       if (error) {
@@ -240,11 +322,17 @@ Deno.serve(async (req) => {
         email: input.email,
         role: input.role,
         active: true,
+        approval_status: 'approved',
       })
       if (upsertError) {
         console.error('admin-users: upsert profilo fallito')
         await adminClient.auth.admin.deleteUser(created.user.id)
         return json({ error: 'Impossibile creare il profilo' }, 500)
+      }
+      const sectorError = await syncSettori(created.user.id, input.role, input.settore_ids)
+      if (sectorError) {
+        await adminClient.auth.admin.deleteUser(created.user.id)
+        return sectorError
       }
       return json({ ok: true })
     }
@@ -255,18 +343,45 @@ Deno.serve(async (req) => {
       }
       const missing = await ensureProfile(input.user_id)
       if (missing) return missing
+      const profilePatch: { full_name: string; role: UserRole; email?: string } = {
+        full_name: input.full_name,
+        role: input.role,
+      }
+      if (input.email) profilePatch.email = input.email
       const { error: updateError } = await adminClient
         .from('profiles')
-        .update({ full_name: input.full_name, role: input.role })
+        .update(profilePatch)
         .eq('id', input.user_id)
       if (updateError) {
+        const message = updateError.message?.toLowerCase() ?? ''
+        if (message.includes('duplicate') || message.includes('unique')) {
+          return json({ error: 'Esiste già un utente con questa email' }, 409)
+        }
         console.error('admin-users: aggiornamento collaboratore fallito')
         return json({ error: 'Impossibile aggiornare il collaboratore' }, 500)
       }
-      const { error: metadataError } = await adminClient.auth.admin.updateUserById(input.user_id, {
+      const sectorError = await syncSettori(input.user_id, input.role, input.settore_ids)
+      if (sectorError) return sectorError
+      const authPatch: {
+        email?: string
+        email_confirm?: boolean
+        user_metadata: { full_name: string; role: UserRole }
+      } = {
         user_metadata: { full_name: input.full_name, role: input.role },
-      })
-      if (metadataError) console.error('admin-users: aggiornamento metadata fallito')
+      }
+      if (input.email) {
+        authPatch.email = input.email
+        authPatch.email_confirm = true
+      }
+      const { error: metadataError } = await adminClient.auth.admin.updateUserById(input.user_id, authPatch)
+      if (metadataError) {
+        const message = metadataError.message?.toLowerCase() ?? ''
+        if (message.includes('already') || message.includes('registered') || message.includes('exists')) {
+          return json({ error: 'Esiste già un utente con questa email' }, 409)
+        }
+        console.error('admin-users: aggiornamento auth fallito')
+        return json({ error: 'Impossibile aggiornare email/accesso' }, 500)
+      }
       return json({ ok: true })
     }
 
@@ -278,11 +393,27 @@ Deno.serve(async (req) => {
       if (missing) return missing
       const { error: activeError } = await adminClient
         .from('profiles')
-        .update({ active: input.active })
+        .update(input.active ? { active: true, approval_status: 'approved' } : { active: false })
         .eq('id', input.user_id)
       if (activeError) {
         console.error('admin-users: aggiornamento stato fallito')
         return json({ error: 'Impossibile aggiornare lo stato' }, 500)
+      }
+      if (!input.active) await revokeSessions(supabaseUrl, serviceKey, input.user_id)
+      return json({ ok: true })
+    }
+
+    if (input.action === 'delete') {
+      if (input.user_id === callerId) {
+        return json({ error: 'Non puoi eliminare il tuo account' }, 400)
+      }
+      const missing = await ensureProfile(input.user_id)
+      if (missing) return missing
+      await revokeSessions(supabaseUrl, serviceKey, input.user_id)
+      const { error: deleteError } = await adminClient.auth.admin.deleteUser(input.user_id)
+      if (deleteError) {
+        console.error('admin-users: eliminazione utente fallita')
+        return json({ error: 'Impossibile eliminare l’accesso' }, 500)
       }
       return json({ ok: true })
     }

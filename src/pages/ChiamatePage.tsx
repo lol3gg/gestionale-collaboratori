@@ -15,14 +15,18 @@ import { errorMessage } from '../lib/validators'
 export function ChiamatePage() {
   const { profile, loading } = useProfile()
   const board = useCallQueueBoard(profile)
+  const { setQuery } = board
   const [searchParams] = useSearchParams()
   const qParam = searchParams.get('q') ?? ''
 
   useEffect(() => {
-    if (qParam) board.setQuery(qParam)
-  }, [qParam, board.setQuery])
+    if (qParam) setQuery(qParam)
+  }, [qParam, setQuery])
 
-  if (loading || !profile || board.queue.isPending) {
+  const firstLoad = board.queue.isPending && !board.queue.data
+  const refreshing = board.queue.isFetching && Boolean(board.queue.data)
+
+  if (loading || !profile || firstLoad) {
     return (
       <section>
         <PageHeader title="Chiamate" />
@@ -72,7 +76,7 @@ export function ChiamatePage() {
       {board.visible.length === 0 ? (
         <EmptyState title="Nessuna azienda in questa scheda" description="Prova un’altra scheda o allenta i filtri." />
       ) : (
-        <div className="space-y-2">
+        <div className={`space-y-2 ${refreshing ? 'opacity-60' : ''}`}>
           {board.visible.map((company) => (
             <CallCard
               key={company.id}

@@ -3,6 +3,10 @@
 -- Modello: companies.assigned_to (nessuna tabella company_assignments)
 -- =============================================================================
 
+-- Funzioni helper (is_admin, …) referenziano tabelle create più sotto:
+-- disabilita il check dei body a create-time così la migration passa su DB vuoto.
+set check_function_bodies = off;
+
 create extension if not exists btree_gist;
 
 -- -----------------------------------------------------------------------------

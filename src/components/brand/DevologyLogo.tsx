@@ -32,13 +32,13 @@ export function DevologyLogo({
         <svg viewBox="0 0 64 64" className="h-full w-full" fill="none">
           <defs>
             <linearGradient id={bgId} x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#1E346E" />
-              <stop offset="0.42" stopColor="#2A52D6" />
-              <stop offset="1" stopColor="#5E86F7" />
+              <stop stopColor="#0A0A0A" />
+              <stop offset="0.42" stopColor="#262626" />
+              <stop offset="1" stopColor="#525252" />
             </linearGradient>
             <linearGradient id={rimId} x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#BCD0FF" stopOpacity="0.7" />
-              <stop offset="0.55" stopColor="#8FAEFF" stopOpacity="0.25" />
+              <stop stopColor="#FFFFFF" stopOpacity="0.35" />
+              <stop offset="0.55" stopColor="#D4D4D4" stopOpacity="0.2" />
               <stop offset="1" stopColor="#FFFFFF" stopOpacity="0.05" />
             </linearGradient>
             <linearGradient id={sheenId} x1="10" y1="4" x2="44" y2="36" gradientUnits="userSpaceOnUse">
@@ -47,11 +47,11 @@ export function DevologyLogo({
             </linearGradient>
             <linearGradient id={glyphId} x1="18" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
               <stop stopColor="#FFFFFF" />
-              <stop offset="1" stopColor="#DCE6FF" />
+              <stop offset="1" stopColor="#E5E5E5" />
             </linearGradient>
             <radialGradient id={nodeId} cx="50%" cy="50%" r="50%">
               <stop stopColor="#FFFFFF" />
-              <stop offset="1" stopColor="#BCD0FF" />
+              <stop offset="1" stopColor="#D4D4D4" />
             </radialGradient>
           </defs>
 
@@ -75,7 +75,7 @@ export function DevologyLogo({
           {/* Network arc (collaboratori) */}
           <path
             d="M42 18c6.5 4.2 9.8 11.4 8.6 19.2"
-            stroke="#BCD0FF"
+            stroke="#D4D4D4"
             strokeOpacity="0.55"
             strokeWidth="1.4"
             strokeLinecap="round"
@@ -83,7 +83,7 @@ export function DevologyLogo({
           />
           <path
             d="M44.5 15.5c8.2 5.4 12.2 14.4 10.4 23.8"
-            stroke="#8FAEFF"
+            stroke="#A3A3A3"
             strokeOpacity="0.28"
             strokeWidth="1.2"
             strokeLinecap="round"

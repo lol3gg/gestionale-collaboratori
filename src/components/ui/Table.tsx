@@ -69,36 +69,34 @@ export function Table<T>({
         ))}
       </ul>
 
-      {/* Desktop table */}
-      <div className="card-surface hidden overflow-hidden md:block">
-        <div className="overflow-x-auto">
-          <table className="min-w-full border-collapse text-left text-[15px]">
-            <thead className="bg-canvas text-xs font-medium uppercase tracking-wide text-muted">
-              <tr>
+      {/* Desktop table — larghezza contenuta, niente scroll orizzontale */}
+      <div className="card-surface hidden min-w-0 overflow-hidden md:block">
+        <table className="w-full table-fixed border-collapse text-left text-sm">
+          <thead className="bg-canvas text-[11px] font-medium uppercase tracking-wide text-muted">
+            <tr>
+              {columns.map((column) => (
+                <th key={column.key} scope="col" className={`px-2 py-2.5 ${column.className ?? ''}`}>
+                  <div className="truncate">{column.header}</div>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((row) => (
+              <tr
+                key={getRowKey(row)}
+                className={`align-middle transition-colors duration-150 hover:bg-canvas/80 ${onRowClick ? 'cursor-pointer' : ''} ${rowClassName?.(row) ?? ''}`}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+              >
                 {columns.map((column) => (
-                  <th key={column.key} scope="col" className={`whitespace-nowrap px-4 py-3 ${column.className ?? ''}`}>
-                    {column.header}
-                  </th>
+                  <td key={column.key} className={`px-2 py-2.5 text-ink ${column.className ?? ''}`}>
+                    <div className="min-w-0 truncate">{column.cell(row)}</div>
+                  </td>
                 ))}
               </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.map((row) => (
-                <tr
-                  key={getRowKey(row)}
-                  className={`align-middle transition-colors duration-150 hover:bg-canvas/80 ${onRowClick ? 'cursor-pointer' : ''} ${rowClassName?.(row) ?? ''}`}
-                  onClick={onRowClick ? () => onRowClick(row) : undefined}
-                >
-                  {columns.map((column) => (
-                    <td key={column.key} className={`px-4 py-3.5 text-ink ${column.className ?? ''}`}>
-                      {column.cell(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </div>
     </>
   )

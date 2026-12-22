@@ -6,25 +6,31 @@ export const controlClassName =
 type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string
   error?: string
+  hint?: string
 }
 
-export function Input({ label, error, id, className = '', ...props }: InputProps) {
+export function Input({ label, error, hint, id, className = '', ...props }: InputProps) {
   const generatedId = useId()
   const inputId = id ?? generatedId
-  const errorId = `${inputId}-error`
+  const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
   return (
     <label className="block" htmlFor={inputId}>
       <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
       <input
         id={inputId}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy}
         className={`${controlClassName} ${error ? 'border-danger-dot focus:border-danger-dot focus:ring-danger-dot/20' : ''} ${className}`}
         {...props}
       />
       {error ? (
-        <span id={errorId} className="mt-1.5 block text-sm text-danger-fg">
+        <span id={`${inputId}-error`} className="mt-1.5 block text-sm text-danger-fg">
           {error}
+        </span>
+      ) : null}
+      {!error && hint ? (
+        <span id={`${inputId}-hint`} className="mt-1.5 block text-sm text-muted">
+          {hint}
         </span>
       ) : null}
     </label>

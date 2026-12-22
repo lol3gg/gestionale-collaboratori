@@ -7,6 +7,7 @@ export const statusBadgeVariant: Record<CompanyStatus, BadgeVariant> = {
   non_risponde: 'warning',
   da_richiamare: 'violet',
   accettato: 'success',
+  pagato: 'info',
   rifiutato: 'danger',
   numero_errato: 'quiet',
 }
@@ -16,6 +17,7 @@ export const statusAccentVar: Record<CompanyStatus, string> = {
   non_risponde: 'var(--color-warning-dot)',
   da_richiamare: 'var(--color-violet-dot)',
   accettato: 'var(--color-success-dot)',
+  pagato: 'var(--color-primary-600)',
   rifiutato: 'var(--color-danger-dot)',
   numero_errato: 'var(--color-quiet-dot)',
 }
@@ -25,24 +27,27 @@ export const statusEdgeClass: Record<CompanyStatus, string> = {
   non_risponde: 'status-edge status-edge-warning',
   da_richiamare: 'status-edge status-edge-violet',
   accettato: 'status-edge status-edge-success',
+  pagato: 'status-edge status-edge-info',
   rifiutato: 'status-edge status-edge-danger',
   numero_errato: 'status-edge status-edge-quiet',
 }
 
-/** Pulsanti esito: outline neutro + testo/tinta semantica. */
+/** Pulsanti esito: pieni soft (tinta chiara + testo colorato). */
 export function outcomeButtonClass(outcome: CompanyStatus | 'da_richiamare'): string {
   const base =
-    'min-h-11 border border-line bg-surface px-2 text-sm font-semibold shadow-sm hover:bg-canvas active:scale-[0.98]'
+    '!min-h-12 !border !px-3 !text-sm !font-semibold !shadow-sm hover:!brightness-[0.98] active:scale-[0.98]'
   switch (outcome) {
     case 'accettato':
-      return `${base} border-transparent bg-success-dot text-white hover:brightness-95`
+      return `${base} !border-success-dot/25 !bg-success-bg !text-success-fg`
+    case 'pagato':
+      return `${base} !border-primary-300 !bg-primary-50 !text-primary-800`
     case 'rifiutato':
-      return `${base} text-danger-fg`
+      return `${base} !border-danger-dot/25 !bg-danger-bg !text-danger-fg`
     case 'da_richiamare':
-      return `${base} text-violet-fg`
+      return `${base} !border-violet-dot/25 !bg-violet-bg !text-violet-fg`
     case 'non_risponde':
-      return `${base} text-warning-fg`
+      return `${base} !border-warning-dot/25 !bg-warning-bg !text-warning-fg`
     default:
-      return `${base} text-ink`
+      return `${base} !border-quiet-dot/30 !bg-quiet-bg !text-quiet-fg`
   }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { CallBookingSheet } from '../components/calls/CallBookingSheet'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -9,21 +10,28 @@ import { Spinner } from '../components/ui/Spinner'
 import {
   useAddExplanationExtraSlot,
   useBookExplanation,
+  useCancelEmptyExplanationSlot,
   useCancelExplanation,
+  useExplanationBlockedSlots,
   useExplanationBookings,
   useExplanationExtraSlots,
-  useRemoveExplanationExtraSlot,
+  useOccupiedSlots,
+  useMoveExplanation,
+  useUnblockExplanationSlot,
 } from '../hooks/useCalendar'
-import { useCompanies } from '../hooks/useCompanies'
-import { useCollaborators } from '../hooks/useCollaborators'
+import { useBookableCompanies, useCompaniesByIds } from '../hooks/useCompanies'
+import { usePeople } from '../hooks/useCollaborators'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useProfile } from '../hooks/useProfile'
 import {
   EXTRA_SLOT_EARLIEST,
   EXTRA_SLOT_LATEST,
   EXPLANATION_MINUTES,
   addDays,
+  blockedSlotsForDay,
   formatClock,
   isSameLocalDay,
+  isWeekendRome,
   localDateKey,
   mondayOf,
   parseClockToMinutes,
@@ -32,7 +40,11 @@ import {
   startOfLocalDay,
   type DaySlot,
 } from '../lib/calendar'
+import { forceUnlockBodyScroll } from '../lib/bodyScrollLock'
+import { clearAcceptedReturn } from '../lib/calls'
+import { normalizeWhatsapp, waMessageHref } from '../lib/phone'
 import { errorMessage } from '../lib/validators'
+import type { BookableCompany } from '../lib/api'
 import type { ExplanationBooking } from '../types'
 
 const dayTitle = new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' })
@@ -40,27 +52,79 @@ const weekTitle = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'sho
 const weekTitleYear = new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', year: 'numeric' })
 const slotTitle = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' })
 
+const callWhen = new Intl.DateTimeFormat('it-IT', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: 'Europe/Rome',
+})
+
+function callLinkMessage(startsAt: string, companyName: string | undefined): string {
+  const when = callWhen.format(new Date(startsAt))
+  const who = companyName ? ` con ${companyName}` : ''
+  return `Ciao, la call${who} è fissata per ${when}. Ti mando qui il link.`
+}
+
 function bookingOn(bookings: ExplanationBooking[], day: Date, slot: DaySlot): ExplanationBooking | null {
   const { starts } = slotBounds(day, slot)
   return bookings.find((booking) => new Date(booking.starts_at).getTime() === starts.getTime()) ?? null
 }
 
+function occupiedOn(
+  slots: { starts_at: string; ends_at: string }[],
+  day: Date,
+  slot: DaySlot,
+): boolean {
+  const bounds = slotBounds(day, slot)
+  const startMs = bounds.starts.getTime()
+  const endMs = bounds.ends.getTime()
+  return slots.some((item) => {
+    const from = new Date(item.starts_at).getTime()
+    const to = new Date(item.ends_at).getTime()
+    return from < endMs && to > startMs
+  })
+}
+
 export function CalendarioPage() {
   const { profile, loading } = useProfile()
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const preferredCompanyId = searchParams.get('companyId') ?? ''
   const bookingsQuery = useExplanationBookings(profile)
+  const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()))
+  const occupiedQuery = useOccupiedSlots(
+    profile,
+    weekStart.toISOString(),
+    addDays(weekStart, 7).toISOString(),
+  )
   const extrasQuery = useExplanationExtraSlots(profile)
-  const companiesQuery = useCompanies(profile)
-  const peopleQuery = useCollaborators()
+  const blockedQuery = useExplanationBlockedSlots(profile)
+  const peopleQuery = usePeople()
+  const [companySearch, setCompanySearch] = useState('')
+  const debouncedCompanySearch = useDebouncedValue(companySearch, 300)
+  const bookingCompanyIds = useMemo(() => {
+    const ids = (bookingsQuery.data ?? []).map((item) => item.company_id)
+    if (preferredCompanyId) ids.push(preferredCompanyId)
+    return [...new Set(ids.filter(Boolean))]
+  }, [bookingsQuery.data, preferredCompanyId])
+  const bookableQuery = useBookableCompanies(profile, debouncedCompanySearch)
+  const namedQuery = useCompaniesByIds(profile, bookingCompanyIds)
   const book = useBookExplanation(profile)
+  const moveCall = useMoveExplanation(profile)
   const cancel = useCancelExplanation(profile)
   const addExtra = useAddExplanationExtraSlot(profile)
-  const removeExtra = useRemoveExplanationExtraSlot(profile)
-  const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()))
+  const cancelEmpty = useCancelEmptyExplanationSlot(profile)
+  const unblock = useUnblockExplanationSlot(profile)
   const [draft, setDraft] = useState<{ startsAt: string; label: string } | null>(null)
   const [companyId, setCompanyId] = useState(preferredCompanyId)
+  const [whatsapp, setWhatsapp] = useState('')
+  const [whatsappError, setWhatsappError] = useState('')
   const [extraDraft, setExtraDraft] = useState<{ day: Date; time: string } | null>(null)
+  const [openBookingId, setOpenBookingId] = useState<string | null>(null)
+  const [movingId, setMovingId] = useState<string | null>(null)
+  const [moveTarget, setMoveTarget] = useState<{ startsAt: string; label: string } | null>(null)
 
   const todayStart = startOfLocalDay(new Date())
   const currentWeekStart = mondayOf(todayStart)
@@ -68,24 +132,35 @@ export function CalendarioPage() {
   const days = useMemo(
     () =>
       Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)).filter(
-        (day) => startOfLocalDay(day).getTime() >= todayMs,
+        (day) =>
+          startOfLocalDay(day).getTime() >= todayMs && !isWeekendRome(day),
       ),
     [weekStart, todayMs],
   )
   const canGoPrev = weekStart.getTime() > currentWeekStart.getTime()
-  const companies = useMemo(
-    () =>
-      [...(companiesQuery.data?.companies ?? [])].sort((left, right) =>
-        left.name.localeCompare(right.name, 'it'),
-      ),
-    [companiesQuery.data],
-  )
-  const preferredCompany = companies.find((item) => item.id === preferredCompanyId) ?? null
+  const bookable = useMemo(() => bookableQuery.data ?? [], [bookableQuery.data])
+  const companyById = useMemo(() => {
+    const map = new Map<string, BookableCompany>()
+    for (const company of namedQuery.data ?? []) map.set(company.id, company)
+    for (const company of bookable) map.set(company.id, company)
+    return map
+  }, [namedQuery.data, bookable])
+  const menuCompanies = useMemo(() => {
+    const options = [...bookable]
+    const selected = companyId ? companyById.get(companyId) : undefined
+    if (selected && !options.some((item) => item.id === selected.id)) options.unshift(selected)
+    return options
+  }, [bookable, companyById, companyId])
+  const preferredCompany = preferredCompanyId ? (companyById.get(preferredCompanyId) ?? null) : null
   const people = peopleQuery.data ?? []
   const bookings = bookingsQuery.data ?? []
+  const occupied = occupiedQuery.data ?? []
+  const openBooking = bookings.find((item) => item.id === openBookingId) ?? null
+  const movingBooking = bookings.find((item) => item.id === movingId) ?? null
   const extras = extrasQuery.data ?? []
+  const blocked = blockedQuery.data ?? []
   const isAdmin = profile?.role === 'admin'
-  const defaultSlotsLabel = slotsForDay(todayStart, [])
+  const defaultSlotsLabel = slotsForDay(todayStart, [], [])
     .map((slot) => `${formatClock(slot.startMin)}–${formatClock(slot.endMin)}`)
     .join(' e ')
 
@@ -94,11 +169,17 @@ export function CalendarioPage() {
     setCompanyId(preferredCompanyId)
   }, [preferredCompanyId])
 
+  useEffect(() => {
+    forceUnlockBodyScroll()
+  }, [])
+
   function openDraft(day: Date, slot: DaySlot) {
     const bounds = slotBounds(day, slot)
-    const preferred = companies.find((item) => item.id === preferredCompanyId)
-    const first = preferred ?? companies[0]
+    const preferred = preferredCompanyId ? companyById.get(preferredCompanyId) : undefined
+    const first = preferred ?? bookable[0]
     setCompanyId(first?.id ?? '')
+    setWhatsapp(normalizeWhatsapp(first?.phone_e164 || first?.phone || '') ?? '')
+    setWhatsappError('')
     setDraft({
       startsAt: bounds.starts.toISOString(),
       label: `${slotTitle.format(bounds.starts)}, ${formatClock(slot.startMin)}–${formatClock(slot.endMin)}`,
@@ -109,7 +190,14 @@ export function CalendarioPage() {
     setExtraDraft({ day, time: '16:00' })
   }
 
-  if (loading || !profile || bookingsQuery.isPending || extrasQuery.isPending || companiesQuery.isPending) {
+  const calendarPending =
+    loading ||
+    !profile ||
+    (bookingsQuery.isPending && !bookingsQuery.data) ||
+    (extrasQuery.isPending && !extrasQuery.data) ||
+    (blockedQuery.isPending && !blockedQuery.data)
+
+  if (calendarPending) {
     return (
       <section>
         <PageHeader title="Calendario" />
@@ -120,19 +208,21 @@ export function CalendarioPage() {
     )
   }
 
-  if (bookingsQuery.isError || extrasQuery.isError || companiesQuery.isError) {
+  if (bookingsQuery.isError || extrasQuery.isError || blockedQuery.isError) {
     return (
       <section>
         <PageHeader title="Calendario" />
         <EmptyState
           title="Impossibile caricare il calendario"
-          description={errorMessage(bookingsQuery.error ?? extrasQuery.error ?? companiesQuery.error)}
+          description={errorMessage(
+            bookingsQuery.error ?? extrasQuery.error ?? blockedQuery.error,
+          )}
           action={
             <Button
               onClick={() => {
                 void bookingsQuery.refetch()
                 void extrasQuery.refetch()
-                void companiesQuery.refetch()
+                void blockedQuery.refetch()
               }}
             >
               Riprova
@@ -153,41 +243,82 @@ export function CalendarioPage() {
         title="Calendario"
         description={
           isAdmin
-            ? 'Disponibilità per le call di spiegazione. Ogni call dura 45 minuti. Puoi aggiungere orari extra oltre a quelli predefiniti.'
+            ? 'Disponibilità per le call di spiegazione. Ogni call dura 45 minuti. Puoi aggiungere orari extra o annullare gli slot liberi così i collaboratori non li vedono.'
             : 'Fissa una call di spiegazione con l’admin. Ogni call dura 45 minuti.'
         }
       />
 
       {preferredCompany ? (
-        <div className="mb-4 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-[15px] text-primary-900">
-          Scegli data e orario per <span className="font-semibold">{preferredCompany.name}</span>. Premi{' '}
-          <span className="font-semibold">Prenota</span> sullo slot libero.
+        <div className="mb-4 flex flex-col gap-3 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-[15px] text-primary-900 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            Scegli data e orario per <span className="font-semibold">{preferredCompany.name}</span>. Premi{' '}
+            <span className="font-semibold">Prenota</span> e inserisci il cellulare WhatsApp: serve per mandare il
+            link della call. Se torni indietro senza fissarla, l’azienda resta in Accettato.
+          </p>
+          <Button
+            variant="secondary"
+            className="shrink-0"
+            onClick={() => navigate('/le-mie-aziende?tab=accettato')}
+          >
+            Torna indietro
+          </Button>
+        </div>
+      ) : null}
+
+      {movingBooking ? (
+        <div className="mb-4 flex flex-col gap-3 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-[15px] text-primary-900 sm:flex-row sm:items-center sm:justify-between">
+          <p>
+            Scegli il nuovo giorno e orario. Lo slot di{' '}
+            <span className="font-semibold">{callWhen.format(new Date(movingBooking.starts_at))}</span> torna libero.
+          </p>
+          <Button
+            variant="secondary"
+            className="shrink-0"
+            onClick={() => {
+              setMovingId(null)
+              setMoveTarget(null)
+            }}
+          >
+            Annulla spostamento
+          </Button>
         </div>
       ) : null}
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm font-medium text-ink">{range}</p>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
           <Button
             variant="secondary"
+            className="min-h-11 px-2 text-sm sm:px-4"
             disabled={!canGoPrev}
             onClick={() => setWeekStart((current) => addDays(current, -7))}
           >
-            Settimana precedente
+            <span className="sm:hidden">←</span>
+            <span className="hidden sm:inline">Settimana precedente</span>
           </Button>
-          <Button variant="secondary" onClick={() => setWeekStart(mondayOf(new Date()))}>
+          <Button
+            variant="secondary"
+            className="min-h-11 px-2 text-sm sm:px-4"
+            onClick={() => setWeekStart(mondayOf(new Date()))}
+          >
             Oggi
           </Button>
-          <Button variant="secondary" onClick={() => setWeekStart((current) => addDays(current, 7))}>
-            Settimana successiva
+          <Button
+            variant="secondary"
+            className="min-h-11 px-2 text-sm sm:px-4"
+            onClick={() => setWeekStart((current) => addDays(current, 7))}
+          >
+            <span className="sm:hidden">→</span>
+            <span className="hidden sm:inline">Settimana successiva</span>
           </Button>
         </div>
       </div>
 
       <p className="mb-4 text-[15px] text-muted">
-        Orari predefiniti ogni giorno: {defaultSlotsLabel}. Un orario già preso non si può riusare.
+        Orari predefiniti dal lunedì al venerdì: {defaultSlotsLabel}. Sabato e domenica non si fissano call.
+        Un orario già preso non si può riusare.
         {isAdmin
-          ? ` Come admin puoi aggiungere altri slot (da ${formatClock(EXTRA_SLOT_EARLIEST)} a ${formatClock(EXTRA_SLOT_LATEST)}, durata ${EXPLANATION_MINUTES} minuti).`
+          ? ` Come admin puoi aggiungere altri slot (da ${formatClock(EXTRA_SLOT_EARLIEST)} a ${formatClock(EXTRA_SLOT_LATEST)}, durata ${EXPLANATION_MINUTES} minuti) oppure annullare quelli liberi.`
           : ''}
       </p>
 
@@ -199,11 +330,15 @@ export function CalendarioPage() {
           />
         ) : null}
         {days.map((day) => {
-          const daySlots = slotsForDay(day, extras)
-          const taken = daySlots.filter((slot) => bookingOn(bookings, day, slot)).length
+          const daySlots = slotsForDay(day, extras, blocked)
+          const dayBlocked = isAdmin ? blockedSlotsForDay(day, blocked) : []
+          const taken = daySlots.filter(
+            (slot) => bookingOn(bookings, day, slot) || occupiedOn(occupied, day, slot),
+          ).length
           const capacity = daySlots.length
-          const full = taken >= capacity
+          const full = capacity > 0 && taken >= capacity
           const today = isSameLocalDay(day, new Date())
+          const dateKey = localDateKey(day)
           return (
             <article
               key={day.toISOString()}
@@ -212,8 +347,8 @@ export function CalendarioPage() {
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-[15px] font-semibold capitalize tracking-tight text-ink">{dayTitle.format(day)}</h2>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={`text-xs font-medium ${full ? 'text-muted' : 'text-primary-700'}`}>
-                    {full ? 'Completo' : `${taken}/${capacity} posti`}
+                  <span className={`text-xs font-medium ${full || capacity === 0 ? 'text-muted' : 'text-primary-700'}`}>
+                    {capacity === 0 ? 'Nessuno slot' : full ? 'Completo' : `${taken}/${capacity} posti`}
                   </span>
                   {isAdmin ? (
                     <Button variant="secondary" className="min-h-11 px-3 text-sm" onClick={() => openExtraDraft(day)}>
@@ -225,18 +360,24 @@ export function CalendarioPage() {
               <div className="grid gap-2 sm:grid-cols-2">
                 {daySlots.map((slot) => {
                   const booking = bookingOn(bookings, day, slot)
+                  const blockedByOther = !booking && occupiedOn(occupied, day, slot)
                   const bounds = slotBounds(day, slot)
                   const past = bounds.starts.getTime() <= Date.now()
                   const clock = `${formatClock(slot.startMin)}–${formatClock(slot.endMin)}`
                   const mine = booking?.user_id === profile.id
                   const person = people.find((item) => item.id === booking?.user_id)
-                  const company = companiesQuery.data?.companies.find((item) => item.id === booking?.company_id)
-                  const canSeeDetails = Boolean(booking && (isAdmin || mine))
+                  const company = booking ? companyById.get(booking.company_id) : undefined
+                  const canSeeDetails = Boolean(booking)
                   const canCancel = Boolean(booking && (isAdmin || mine))
                   return (
                     <div
                       key={`${slot.startMin}-${slot.extraId ?? 'base'}`}
                       className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-canvas px-3 py-2.5"
+                      style={
+                        booking?.settore_colore
+                          ? { borderLeftWidth: 4, borderLeftColor: booking.settore_colore }
+                          : undefined
+                      }
                     >
                       <div className="min-w-0">
                         <p className="text-[15px] font-semibold tabular-nums text-ink">
@@ -246,11 +387,28 @@ export function CalendarioPage() {
                           ) : null}
                         </p>
                         {booking ? (
-                          <p className="truncate text-[15px] text-muted">
-                            {canSeeDetails
-                              ? `${company?.name ?? 'Azienda'} · ${person?.full_name ?? 'Collaboratore'}`
-                              : 'Occupato'}
-                          </p>
+                          <div className="min-w-0">
+                            <p className="truncate text-[15px] text-muted">
+                              {canSeeDetails
+                                ? `${company?.name ?? 'Azienda'} · ${person?.full_name ?? 'Collaboratore'}`
+                                : 'Occupato'}
+                            </p>
+                            {canSeeDetails && booking.whatsapp_phone ? (
+                              <a
+                                href={waMessageHref(
+                                  booking.whatsapp_phone,
+                                  callLinkMessage(booking.starts_at, company?.name),
+                                )}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-sm font-semibold text-primary-700 hover:underline"
+                              >
+                                Manda il link · {booking.whatsapp_phone}
+                              </a>
+                            ) : null}
+                          </div>
+                        ) : blockedByOther ? (
+                          <p className="truncate text-[15px] text-muted">Occupato</p>
                         ) : past ? (
                           <p className="text-xs text-muted">Passato</p>
                         ) : (
@@ -258,7 +416,16 @@ export function CalendarioPage() {
                         )}
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        {booking && canCancel ? (
+                        {booking && canSeeDetails ? (
+                          <Button
+                            variant="secondary"
+                            className="min-h-11 px-3 text-sm"
+                            onClick={() => setOpenBookingId(booking.id)}
+                          >
+                            Apri
+                          </Button>
+                        ) : null}
+                        {booking && canCancel && !movingBooking ? (
                           <Button
                             variant="secondary"
                             className="min-h-11 px-3 text-sm"
@@ -268,7 +435,21 @@ export function CalendarioPage() {
                             Annulla
                           </Button>
                         ) : null}
-                        {!booking && !past ? (
+                        {!booking && !past && movingBooking ? (
+                          <Button
+                            className="min-h-11 px-3 text-sm"
+                            disabled={moveCall.isPending}
+                            onClick={() =>
+                              setMoveTarget({
+                                startsAt: bounds.starts.toISOString(),
+                                label: `${slotTitle.format(bounds.starts)}, ${clock}`,
+                              })
+                            }
+                          >
+                            Sposta qui
+                          </Button>
+                        ) : null}
+                        {!booking && !past && !movingBooking ? (
                           <Button
                             className="min-h-11 px-3 text-sm"
                             disabled={full || book.isPending}
@@ -277,20 +458,51 @@ export function CalendarioPage() {
                             Prenota
                           </Button>
                         ) : null}
-                        {isAdmin && slot.isExtra && slot.extraId && !booking ? (
+                        {isAdmin && !booking && !past ? (
                           <Button
                             variant="ghost"
                             className="min-h-11 px-3 text-sm"
-                            disabled={removeExtra.isPending}
-                            onClick={() => removeExtra.mutate(slot.extraId!)}
+                            disabled={cancelEmpty.isPending}
+                            onClick={() =>
+                              cancelEmpty.mutate({
+                                dateKey,
+                                startMin: slot.startMin,
+                                extraId: slot.extraId,
+                              })
+                            }
                           >
-                            Rimuovi
+                            Annulla slot
                           </Button>
                         ) : null}
                       </div>
                     </div>
                   )
                 })}
+                {dayBlocked.map((item) => {
+                  const clock = `${formatClock(item.start_min)}–${formatClock(item.start_min + EXPLANATION_MINUTES)}`
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex min-h-11 flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-line bg-canvas/60 px-3 py-2.5 opacity-80"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[15px] font-semibold tabular-nums text-muted">{clock}</p>
+                        <p className="text-xs text-muted">Annullato · nascosto ai collaboratori</p>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        className="min-h-11 px-3 text-sm"
+                        disabled={unblock.isPending}
+                        onClick={() => unblock.mutate(item.id)}
+                      >
+                        Riapri
+                      </Button>
+                    </div>
+                  )
+                })}
+                {daySlots.length === 0 && dayBlocked.length === 0 ? (
+                  <p className="text-sm text-muted sm:col-span-2">Nessuno slot per questo giorno.</p>
+                ) : null}
               </div>
             </article>
           )
@@ -301,10 +513,19 @@ export function CalendarioPage() {
         open={draft !== null}
         title="Prenota call di spiegazione"
         description={draft?.label}
-        onClose={() => setDraft(null)}
+        onClose={() => {
+          setDraft(null)
+          setWhatsappError('')
+        }}
         footer={
           <>
-            <Button variant="secondary" onClick={() => setDraft(null)}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setDraft(null)
+                setWhatsappError('')
+              }}
+            >
               Chiudi
             </Button>
             <Button
@@ -312,9 +533,21 @@ export function CalendarioPage() {
               disabled={!companyId || !draft}
               onClick={() => {
                 if (!draft || !companyId) return
+                const normalized = normalizeWhatsapp(whatsapp)
+                if (!normalized) {
+                  setWhatsappError('Inserisci un cellulare WhatsApp. Un numero fisso non basta.')
+                  return
+                }
                 book.mutate(
-                  { companyId, startsAt: draft.startsAt },
-                  { onSuccess: () => setDraft(null) },
+                  { companyId, startsAt: draft.startsAt, whatsapp: normalized },
+                  {
+                    onSuccess: () => {
+                      clearAcceptedReturn()
+                      setDraft(null)
+                      setWhatsapp('')
+                      setWhatsappError('')
+                    },
+                  },
                 )
               }}
             >
@@ -323,17 +556,53 @@ export function CalendarioPage() {
           </>
         }
       >
-        {companies.length === 0 ? (
-          <p className="text-sm text-muted">Non hai aziende da associare alla call.</p>
-        ) : (
-          <Select label="Azienda" value={companyId} onChange={(event) => setCompanyId(event.target.value)}>
-            {companies.map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.name} · {company.city}
-              </option>
-            ))}
-          </Select>
-        )}
+        <div className="space-y-4">
+            <Input
+              label="Cerca azienda"
+              value={companySearch}
+              placeholder="Nome"
+              onChange={(event) => setCompanySearch(event.target.value)}
+            />
+            {menuCompanies.length === 0 ? (
+              <p className="text-sm text-muted">
+                {bookableQuery.isFetching
+                  ? 'Cerco le aziende accettate…'
+                  : 'Non hai aziende da associare alla call.'}
+              </p>
+            ) : (
+            <Select
+              label="Azienda"
+              value={companyId}
+              onChange={(event) => {
+                const nextId = event.target.value
+                setCompanyId(nextId)
+                if (!whatsapp.trim()) {
+                  const next = companyById.get(nextId)
+                  setWhatsapp(normalizeWhatsapp(next?.phone_e164 || next?.phone || '') ?? '')
+                }
+              }}
+            >
+              {menuCompanies.map((company) => (
+                <option key={company.id} value={company.id}>
+                  {company.name} · {company.city}
+                </option>
+              ))}
+            </Select>
+            )}
+            <Input
+              label="Cellulare WhatsApp"
+              hint="Obbligatorio. È il numero a cui mandare il link della call."
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="333 123 4567"
+              value={whatsapp}
+              error={whatsappError}
+              onChange={(event) => {
+                setWhatsapp(event.target.value)
+                if (whatsappError) setWhatsappError('')
+              }}
+            />
+          </div>
       </Modal>
 
       <Modal
@@ -385,6 +654,54 @@ export function CalendarioPage() {
             scatti di 15 minuti.
           </p>
         </div>
+      </Modal>
+
+      {profile ? (
+        <CallBookingSheet
+          booking={openBooking}
+          people={people}
+          profile={profile}
+          onClose={() => setOpenBookingId(null)}
+          onMove={(booking) => {
+            setOpenBookingId(null)
+            setMovingId(booking.id)
+          }}
+        />
+      ) : null}
+
+      <Modal
+        open={moveTarget !== null && movingBooking !== null}
+        title="Spostare la call"
+        description={moveTarget?.label}
+        onClose={() => setMoveTarget(null)}
+        footer={
+          <>
+            <Button variant="secondary" disabled={moveCall.isPending} onClick={() => setMoveTarget(null)}>
+              Chiudi
+            </Button>
+            <Button
+              loading={moveCall.isPending}
+              onClick={() => {
+                if (!movingBooking || !moveTarget) return
+                moveCall.mutate(
+                  { bookingId: movingBooking.id, startsAt: moveTarget.startsAt },
+                  {
+                    onSuccess: () => {
+                      setMoveTarget(null)
+                      setMovingId(null)
+                    },
+                  },
+                )
+              }}
+            >
+              Sposta
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted">
+          La call passa a questo orario. Quello di prima torna disponibile per un’altra prenotazione.
+        </p>
       </Modal>
     </section>
   )

@@ -65,7 +65,7 @@ grant select on table public.places_usage_daily to authenticated;
 grant all on table public.places_usage_daily to service_role;
 
 -- -----------------------------------------------------------------------------
--- comuni (seed ISTAT ridotto: Lombardia MI + CO per test)
+-- comuni (seed completo in 20261008200000_comuni_italy_full_seed.sql)
 -- -----------------------------------------------------------------------------
 
 create table if not exists public.comuni (

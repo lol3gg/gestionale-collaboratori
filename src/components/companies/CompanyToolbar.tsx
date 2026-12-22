@@ -35,12 +35,21 @@ export function CompanyToolbar({
   onReset,
 }: CompanyToolbarProps) {
   const [columnsOpen, setColumnsOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const columnsRef = useRef<HTMLDivElement>(null)
   const regions = useMemo(() => unique(companies.map((company) => company.region)), [companies])
   const provinces = useMemo(() => {
     const source = filters.region === 'all' ? companies : companies.filter((company) => company.region === filters.region)
     return unique(source.map((company) => company.province))
   }, [companies, filters.region])
+
+  const activeFilterCount = [
+    filters.status !== 'all',
+    filters.region !== 'all',
+    filters.province !== 'all',
+    isAdmin && filters.assignee !== 'all',
+    filters.phone !== 'all',
+  ].filter(Boolean).length
 
   useEffect(() => {
     if (!columnsOpen) return
@@ -53,9 +62,62 @@ export function CompanyToolbar({
     return () => document.removeEventListener('mousedown', onPointer)
   }, [columnsOpen])
 
+  const filterGrid = (
+    <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <FilterSelect
+        label="Stato"
+        value={filters.status}
+        onChange={(value) => onFilters({ status: isStatus(value) ? value : 'all' })}
+      >
+        <option value="all">Tutti gli stati</option>
+        {COMPANY_STATUSES.map((status) => (
+          <option key={status} value={status}>
+            {statusLabel(status)}
+          </option>
+        ))}
+      </FilterSelect>
+      <FilterSelect
+        label="Regione"
+        value={filters.region}
+        onChange={(value) => onFilters({ region: value, province: 'all' })}
+      >
+        <option value="all">Tutte le regioni</option>
+        {regions.map((region) => (
+          <option key={region} value={region}>
+            {region}
+          </option>
+        ))}
+      </FilterSelect>
+      <FilterSelect label="Provincia" value={filters.province} onChange={(value) => onFilters({ province: value })}>
+        <option value="all">Tutte le province</option>
+        {provinces.map((province) => (
+          <option key={province} value={province}>
+            {province}
+          </option>
+        ))}
+      </FilterSelect>
+      {isAdmin ? (
+        <FilterSelect label="Assegnato a" value={filters.assignee} onChange={(value) => onFilters({ assignee: value })}>
+          <option value="all">Tutti</option>
+          <option value="none">Non assegnate</option>
+          {people.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.active ? person.full_name : `${person.full_name} (disattivo)`}
+            </option>
+          ))}
+        </FilterSelect>
+      ) : null}
+      <FilterSelect label="Telefono" value={filters.phone} onChange={(value) => onFilters({ phone: isPhone(value) ? value : 'all' })}>
+        <option value="all">Con e senza</option>
+        <option value="yes">Con telefono</option>
+        <option value="no">Senza telefono</option>
+      </FilterSelect>
+    </div>
+  )
+
   return (
-    <div className="mb-4 space-y-3">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+    <div className="mb-4 min-w-0 space-y-3 overflow-x-hidden">
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end">
         <label className="block min-w-0 flex-1">
           <span className="mb-1.5 block text-sm font-medium text-ink">Cerca</span>
           <input
@@ -66,79 +128,53 @@ export function CompanyToolbar({
             onChange={(event) => onFilters({ search: event.target.value })}
           />
         </label>
-        <div className="relative" ref={columnsRef}>
-          <Button variant="secondary" aria-expanded={columnsOpen} onClick={() => setColumnsOpen((open) => !open)}>
-            Colonne
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            className="md:hidden"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            Filtri{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
           </Button>
-          {columnsOpen ? (
-            <div className="absolute right-0 z-20 mt-2 w-52 rounded-xl border border-line bg-surface p-3 shadow-lg">
-              <label className="flex items-center gap-2 text-sm text-ink">
-                <input type="checkbox" checked={showEmail} onChange={(event) => onToggleEmail(event.target.checked)} />
-                Email
-              </label>
-              <label className="mt-2 flex items-center gap-2 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={showEmployees}
-                  onChange={(event) => onToggleEmployees(event.target.checked)}
-                />
-                Dipendenti
-              </label>
-            </div>
-          ) : null}
+          <div className="relative" ref={columnsRef}>
+            <Button variant="secondary" aria-expanded={columnsOpen} onClick={() => setColumnsOpen((open) => !open)}>
+              Colonne
+            </Button>
+            {columnsOpen ? (
+              <div className="absolute right-0 z-20 mt-2 w-52 rounded-xl border border-line bg-surface p-3 shadow-lg">
+                <label className="flex items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" checked={showEmail} onChange={(event) => onToggleEmail(event.target.checked)} />
+                  Email
+                </label>
+                <label className="mt-2 flex items-center gap-2 text-sm text-ink">
+                  <input
+                    type="checkbox"
+                    checked={showEmployees}
+                    onChange={(event) => onToggleEmployees(event.target.checked)}
+                  />
+                  Dipendenti
+                </label>
+              </div>
+            ) : null}
+          </div>
         </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <FilterSelect
-          label="Stato"
-          value={filters.status}
-          onChange={(value) => onFilters({ status: isStatus(value) ? value : 'all' })}
-        >
-          <option value="all">Tutti gli stati</option>
-          {COMPANY_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {statusLabel(status)}
-            </option>
-          ))}
-        </FilterSelect>
-        <FilterSelect
-          label="Regione"
-          value={filters.region}
-          onChange={(value) => onFilters({ region: value, province: 'all' })}
-        >
-          <option value="all">Tutte le regioni</option>
-          {regions.map((region) => (
-            <option key={region} value={region}>
-              {region}
-            </option>
-          ))}
-        </FilterSelect>
-        <FilterSelect label="Provincia" value={filters.province} onChange={(value) => onFilters({ province: value })}>
-          <option value="all">Tutte le province</option>
-          {provinces.map((province) => (
-            <option key={province} value={province}>
-              {province}
-            </option>
-          ))}
-        </FilterSelect>
-        {isAdmin ? (
-          <FilterSelect label="Assegnato a" value={filters.assignee} onChange={(value) => onFilters({ assignee: value })}>
-            <option value="all">Tutti</option>
-            <option value="none">Non assegnate</option>
-            {people.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.active ? person.full_name : `${person.full_name} (disattivo)`}
-              </option>
-            ))}
-          </FilterSelect>
-        ) : null}
-        <FilterSelect label="Telefono" value={filters.phone} onChange={(value) => onFilters({ phone: isPhone(value) ? value : 'all' })}>
-          <option value="all">Con e senza</option>
-          <option value="yes">Con telefono</option>
-          <option value="no">Senza telefono</option>
-        </FilterSelect>
-      </div>
-      <div>
+
+      {/* Desktop: sempre visibili */}
+      <div className="hidden md:block">{filterGrid}</div>
+
+      {/* Mobile: pannello apribile */}
+      {filtersOpen ? (
+        <div className="space-y-3 rounded-xl border border-line bg-surface p-3 md:hidden">
+          {filterGrid}
+          <Button variant="ghost" className="px-2" onClick={onReset}>
+            Azzera filtri
+          </Button>
+        </div>
+      ) : null}
+
+      <div className="hidden md:block">
         <Button variant="ghost" className="px-2" onClick={onReset}>
           Azzera filtri
         </Button>

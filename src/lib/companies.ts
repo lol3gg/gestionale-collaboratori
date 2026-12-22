@@ -1,6 +1,6 @@
 import { COMPANY_STATUSES, type Company, type CompanyDetails, type CompanyStatus, type ImportCompanyRow, type ImportIssue } from '../types'
 import type { CsvTable } from './csv'
-import { normalizeItalianPhone, phonesMatch } from './phone'
+import { phoneDigits } from './phone'
 import { validateEmail } from './validators'
 
 export function normalizeWebsite(value: string): string {
@@ -83,7 +83,7 @@ export function validateCompanyDetails(input: CompanyFormInput): { details: Comp
   return {
     details: {
       name,
-      phone: normalizeItalianPhone(input.phone),
+      phone: input.phone.trim(),
       email: email || null,
       website: website ? normalizeWebsite(website) : '',
       address: input.address.trim() || null,
@@ -100,33 +100,65 @@ export function isCompanyStatus(value: string): value is CompanyStatus {
   return COMPANY_STATUSES.some((status) => status === value)
 }
 
-type Identity = { name: string; city: string; phone: string }
+type Identity = {
+  name: string
+  address: string | null
+  phone: string
+  phone_e164?: string | null
+  city?: string
+}
 
 export type DuplicateHit = {
   line: number
   name: string
-  reason: 'nome_citta' | 'telefono'
+  reason: 'telefono' | 'nome_indirizzo'
   matchName: string
   matchCity: string
+}
+
+/** Anteprima client allineata ai criteri SQL (phone_e164, poi nome+indirizzo). */
+function roughPhoneKey(phone: string, phoneE164?: string | null): string {
+  if (phoneE164?.trim()) return phoneDigits(phoneE164)
+  const digits = phoneDigits(phone)
+  if (!digits) return ''
+  if (digits.startsWith('39') && digits.length >= 10) return digits
+  return `39${digits}`
 }
 
 export function findDuplicate<T extends Identity>(
   existing: T[],
   row: Identity,
 ): { reason: DuplicateHit['reason']; match: T } | null {
-  const byName = existing.find((item) => sameNameAndCity(item, row))
-  if (byName) return { reason: 'nome_citta', match: byName }
-  if (!row.phone.trim()) return null
-  const byPhone = existing.find((item) => phonesMatch(item.phone, row.phone))
-  if (byPhone) return { reason: 'telefono', match: byPhone }
+  const key = roughPhoneKey(row.phone, row.phone_e164)
+  if (key) {
+    const byPhone = existing.find((item) => roughPhoneKey(item.phone, item.phone_e164) === key)
+    if (byPhone) return { reason: 'telefono', match: byPhone }
+  }
+  const rowAddr = fold(row.address ?? '')
+  if (rowAddr) {
+    const byAddr = existing.find(
+      (item) => fold(item.name) === fold(row.name) && fold(item.address ?? '') === rowAddr,
+    )
+    if (byAddr) return { reason: 'nome_indirizzo', match: byAddr }
+  }
   return null
 }
 
 export function duplicateReasonLabel(reason: DuplicateHit['reason']): string {
-  return reason === 'nome_citta' ? 'Stesso nome e città' : 'Stesso telefono'
+  return reason === 'nome_indirizzo' ? 'Stesso nome e indirizzo' : 'Stesso telefono'
 }
 
-export const IMPORT_FIELDS = ['name', 'phone', 'email', 'website', 'city', 'province', 'region', 'employees'] as const
+export const IMPORT_FIELDS = [
+  'name',
+  'phone',
+  'email',
+  'website',
+  'address',
+  'city',
+  'province',
+  'region',
+  'employees',
+] as const
 
 export type ImportField = (typeof IMPORT_FIELDS)[number]
 
@@ -135,6 +167,7 @@ export const importFieldLabel: Record<ImportField, string> = {
   phone: 'Telefono',
   email: 'Email',
   website: 'Sito',
+  address: 'Indirizzo',
   city: 'Città',
   province: 'Provincia',
   region: 'Regione',
@@ -146,6 +179,7 @@ const importAliases: Record<ImportField, string[]> = {
   phone: ['telefono', 'tel', 'phone', 'cellulare'],
   email: ['email', 'e-mail', 'mail'],
   website: ['sito', 'sito web', 'website', 'url'],
+  address: ['indirizzo', 'address', 'via', 'sede'],
   city: ['citta', 'città', 'city', 'comune'],
   province: ['provincia', 'prov', 'province'],
   region: ['regione', 'region'],
@@ -155,7 +189,17 @@ const importAliases: Record<ImportField, string[]> = {
 export type ColumnMapping = Record<ImportField, string>
 
 export function emptyMapping(): ColumnMapping {
-  return { name: '', phone: '', email: '', website: '', city: '', province: '', region: '', employees: '' }
+  return {
+    name: '',
+    phone: '',
+    email: '',
+    website: '',
+    address: '',
+    city: '',
+    province: '',
+    region: '',
+    employees: '',
+  }
 }
 
 export function guessMapping(headers: string[]): ColumnMapping {
@@ -209,12 +253,14 @@ export function prepareImport(table: CsvTable, mapping: ColumnMapping, existing:
       errors.push({ line: source.line, message: 'Dipendenti non validi' })
       continue
     }
+    const addressRaw = cellValue(table, source, mapping.address).trim()
     rows.push({
       line: source.line,
       name,
-      phone: normalizeItalianPhone(cellValue(table, source, mapping.phone)),
+      phone: cellValue(table, source, mapping.phone).trim(),
       email: emailRaw || null,
       website: websiteRaw ? normalizeWebsite(websiteRaw) : '',
+      address: addressRaw || null,
       city: cellValue(table, source, mapping.city),
       province: cellValue(table, source, mapping.province).toUpperCase(),
       region: cellValue(table, source, mapping.region),
@@ -224,8 +270,10 @@ export function prepareImport(table: CsvTable, mapping: ColumnMapping, existing:
 
   const pool: Identity[] = existing.map((company) => ({
     name: company.name,
-    city: company.city,
+    address: company.address,
     phone: company.phone,
+    phone_e164: company.phone_e164,
+    city: company.city,
   }))
   const duplicates: DuplicateHit[] = []
   for (const row of rows) {
@@ -236,7 +284,7 @@ export function prepareImport(table: CsvTable, mapping: ColumnMapping, existing:
         name: row.name,
         reason: hit.reason,
         matchName: hit.match.name,
-        matchCity: hit.match.city,
+        matchCity: hit.match.city ?? '',
       })
     } else {
       pool.push(row)
@@ -306,8 +354,9 @@ export function sortCompanies(
   copy.sort((left, right) => {
     let result = 0
     if (key === 'employees') {
-      if (left.employees === null && right.employees === null) result = 0
-      else if (left.employees === null) return 1
+      if (left.employees === null && right.employees === null) {
+        /* equal */
+      } else if (left.employees === null) return 1
       else if (right.employees === null) return -1
       else result = left.employees - right.employees
     } else if (key === 'created_at') {

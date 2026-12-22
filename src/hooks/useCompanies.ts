@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../components/ui/Toast'
 import {
   addCompanyNote,
@@ -8,11 +8,15 @@ import {
   createCompany,
   deleteCompanies,
   getCompanies,
+  getCompaniesByIds,
+  searchBookableCompanies,
+  getCompany,
   importCompanies,
   queryKeys,
   setCompanyStatus,
   updateCompany,
 } from '../lib/api'
+import { keepSameSector, useActiveSettoreId } from '../lib/sector'
 import { errorMessage } from '../lib/validators'
 import type {
   Actor,
@@ -29,27 +33,63 @@ function toActor(profile: Profile): Actor {
   return { id: profile.id, full_name: profile.full_name, role: profile.role }
 }
 
+export function useCompany(id: string | null, profile: Profile | null) {
+  const settoreId = useActiveSettoreId() ?? ''
+  return useQuery({
+    queryKey: queryKeys.company(settoreId, id ?? ''),
+    queryFn: () => getCompany(id as string),
+    enabled: Boolean(id && profile && settoreId),
+  })
+}
+
 export function useCompanies(profile: Profile | null, params?: CompanyListParams) {
   const listParams: CompanyListParams = {
     ...params,
     ...(profile?.role === 'collaboratore' && !params?.assigneeId ? { assigneeId: profile.id } : {}),
   }
+  const settoreId = useActiveSettoreId() ?? ''
   return useQuery({
-    queryKey: queryKeys.companies(listParams),
+    queryKey: queryKeys.companies(settoreId, listParams),
     queryFn: () => getCompanies(listParams),
-    enabled: profile !== null,
+    enabled: profile !== null && Boolean(settoreId),
+    placeholderData: keepSameSector(settoreId),
+  })
+}
+
+export function useBookableCompanies(profile: Profile | null, search: string) {
+  const settoreId = useActiveSettoreId() ?? ''
+  return useQuery({
+    queryKey: queryKeys.bookableCompanies(settoreId, profile?.id ?? '', search),
+    queryFn: () => searchBookableCompanies(toActor(profile as Profile), search),
+    enabled: profile !== null && Boolean(settoreId),
+    placeholderData: keepSameSector(settoreId),
+    staleTime: 30_000,
+  })
+}
+
+export function useCompaniesByIds(profile: Profile | null, ids: string[]) {
+  const key = [...ids].sort().join(',')
+  return useQuery({
+    queryKey: queryKeys.companiesByIds(key),
+    queryFn: () => getCompaniesByIds(ids),
+    enabled: profile !== null && ids.length > 0,
+    placeholderData: keepPreviousData,
   })
 }
 
 function useRefreshCompanies() {
   const queryClient = useQueryClient()
   return async () => {
-    await queryClient.invalidateQueries({ queryKey: ['companies'] })
-    await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-    await queryClient.invalidateQueries({ queryKey: ['call-queue'] })
-    await queryClient.invalidateQueries({ queryKey: ['call-logs'] })
-    await queryClient.invalidateQueries({ queryKey: queryKeys.collaborators })
-    await queryClient.invalidateQueries({ queryKey: queryKeys.bookings })
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['companies'] }),
+      queryClient.invalidateQueries({ queryKey: ['company'] }),
+      queryClient.invalidateQueries({ queryKey: ['bookable-companies'] }),
+      queryClient.invalidateQueries({ queryKey: ['companies-by-ids'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      queryClient.invalidateQueries({ queryKey: ['call-queue'] }),
+      queryClient.invalidateQueries({ queryKey: ['call-logs'] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.collaborators }),
+    ])
   }
 }
 
@@ -175,8 +215,18 @@ export function useBulkSetCompanyStatus(profile: Profile | null) {
       if (!profile) throw new Error('Sessione non disponibile')
       return bulkSetCompanyStatus(input.ids, input.status, toActor(profile))
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       await refresh()
+      if (result.failed > 0 && result.updated === 0) {
+        toast.error('Nessuna azienda aggiornata. Solo le accettate possono diventare pagate.')
+        return
+      }
+      if (result.failed > 0) {
+        toast.error(
+          `${result.updated} aggiornate, ${result.failed} non aggiornate. Solo le accettate possono diventare pagate.`,
+        )
+        return
+      }
       toast.success('Stato aggiornato')
     },
     onError: (error) => toast.error(errorMessage(error)),

@@ -4,12 +4,13 @@ type CallQueueTabsProps = {
   tab: CallTab
   counts: Record<CallTab, number>
   onChange: (tab: CallTab) => void
+  tabs?: typeof CALL_TABS
 }
 
-export function CallQueueTabs({ tab, counts, onChange }: CallQueueTabsProps) {
+export function CallQueueTabs({ tab, counts, onChange, tabs = CALL_TABS }: CallQueueTabsProps) {
   return (
-    <div className="mb-5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {CALL_TABS.map((item) => {
+    <div className="mb-5 flex flex-wrap gap-2">
+      {tabs.map((item) => {
         const selected = tab === item.id
         return (
           <button

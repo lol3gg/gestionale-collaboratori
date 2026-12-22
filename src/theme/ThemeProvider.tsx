@@ -37,7 +37,8 @@ function applyTheme(mode: ThemeMode) {
   root.classList.toggle('dark', mode === 'dark')
   root.dataset.theme = mode
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', mode === 'dark' ? '#0B1220' : '#2A52D6')
+  const painted = root.style.getPropertyValue('--gc-primary-600').trim()
+  if (meta) meta.setAttribute('content', painted || (mode === 'dark' ? '#0A0A0A' : '#FAFAFA'))
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {

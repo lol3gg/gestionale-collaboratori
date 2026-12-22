@@ -3,6 +3,7 @@ export const COMPANY_STATUSES = [
   'non_risponde',
   'da_richiamare',
   'accettato',
+  'pagato',
   'rifiutato',
   'numero_errato',
 ] as const
@@ -11,12 +12,15 @@ export type CompanyStatus = (typeof COMPANY_STATUSES)[number]
 
 export type UserRole = 'admin' | 'collaboratore'
 
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected'
+
 export type Profile = {
   id: string
   full_name: string
   email: string
   role: UserRole
   active: boolean
+  approval_status: ApprovalStatus
   daily_goal: number
   created_at: string
 }
@@ -27,6 +31,7 @@ export type Collaborator = Profile & {
   calls_accepted: number
   calls_rejected: number
   acceptance_rate: number | null
+  settore_ids: string[]
 }
 
 export type CreateCollaboratorInput = {
@@ -34,13 +39,16 @@ export type CreateCollaboratorInput = {
   email: string
   password: string
   role: UserRole
+  settore_ids: string[]
 }
 
 export type UpdateCollaboratorInput = {
   user_id: string
   full_name: string
   role: UserRole
+  email?: string
   daily_goal?: number
+  settore_ids: string[]
 }
 
 export type SetActiveInput = {
@@ -59,6 +67,7 @@ export type CollaboratorDraft = {
   role: UserRole
   password?: string
   daily_goal?: number
+  settore_ids: string[]
 }
 
 export type Actor = {
@@ -95,6 +104,7 @@ export type CompanyDraft = CompanyDetails & {
 
 export type Company = CompanyDetails & {
   id: string
+  phone_e164: string | null
   status: CompanyStatus
   assignee_id: string | null
   callback_at: string | null
@@ -125,10 +135,12 @@ export type CallQueue = {
   total: number
   counts: {
     da_chiamare: number
-    da_riprovare: number
     da_richiamare: number
+    accettato: number
+    pagato: number
+    rifiutato: number
+    numero_errato: number
     mie: number
-    chiusi: number
   }
   regions: string[]
   provinces: string[]
@@ -141,7 +153,10 @@ export type ExplanationBooking = {
   user_id: string
   starts_at: string
   ends_at: string
+  whatsapp_phone: string | null
   created_at: string
+  settore_id?: string
+  settore_colore?: string | null
 }
 
 export type ExplanationExtraSlot = {
@@ -151,12 +166,25 @@ export type ExplanationExtraSlot = {
   created_at: string
 }
 
+export type ExplanationBlockedSlot = {
+  id: string
+  date_key: string
+  start_min: number
+  created_at: string
+}
+
 export type BookExplanationInput = {
   companyId: string
   startsAt: string
+  whatsapp: string
 }
 
 export type AddExplanationExtraSlotInput = {
+  dateKey: string
+  startMin: number
+}
+
+export type BlockExplanationSlotInput = {
   dateKey: string
   startMin: number
 }
@@ -186,6 +214,7 @@ export type SearchCoverage = {
   cells_done: number
   cells_pending: number
   cells_saturo: number
+  cells_dense: number
   cells_manual_review: number
   cells_error: number
   uncovered_comuni: Array<{
@@ -237,12 +266,31 @@ export type PlacesSearchDraft = {
   country: string
   regions: string[]
   provinces?: string[]
+  /** Opzionale: solo questi comuni (paesi). Se vuoto → tutti i comuni delle regioni. */
+  comune_ids?: string[]
   keywords: string[]
   max_requests: number
   estimated_queries: number
   estimated_cost_eur: number
   auto_add: boolean
   name?: string
+}
+
+export type SearchComuneOption = {
+  id: string
+  name: string
+  province: string
+  region: string
+}
+
+export type SearchProvinceOption = {
+  code: string
+  name: string
+  region: string
+  comuni: number
+  /** Comuni di questa provincia già cercati nel settore. */
+  comuni_fatti: number
+  covered: boolean
 }
 
 export type ImportBatch = {
@@ -299,7 +347,28 @@ export type SearchJob = {
   comuni_done: number
   pause_summary: string | null
   error_message: string | null
+  last_error: string | null
   updated_at: string
+}
+
+export type RegionSearchReport = {
+  search_id: string
+  regions: string[]
+  status: string
+  comuni_completati: number
+  comuni_totali: number
+  celle_dense: number
+  aziende_nuove: number
+  doppioni_scartati: number
+  richieste_google: number
+  costo_stimato_eur: number
+  errori_celle: Array<{ comune: string | null; province: string | null; error: string | null }>
+  celle_dense_dettaglio: Array<{
+    comune: string | null
+    province: string | null
+    n_risultati: number
+    note: string | null
+  }>
 }
 
 export type SearchResultRow = {
@@ -363,22 +432,51 @@ export type SearchGeoOptions = {
   countries: string[]
 }
 
+/** Solo imprese edili (niente ferramenta / arredo / negozi). Fonte DB: app_settings.places_search_keywords */
 export const KEYWORD_PRESETS = [
   'impresa edile',
   'ditta edile',
-  'costruzioni',
-  'ristrutturazioni',
-  'carpenteria',
+  'impresa di costruzioni',
+  'impresa di ristrutturazioni',
+  'lavori edili',
 ] as const
 
-export const SEARCH_COUNTRIES = [
-  { code: 'IT', label: 'Italia' },
-  { code: 'CH', label: 'Svizzera' },
-  { code: 'FR', label: 'Francia' },
-  { code: 'DE', label: 'Germania' },
-  { code: 'AT', label: 'Austria' },
-  { code: 'ES', label: 'Spagna' },
+/** Regioni italiane (nomi allineati al seed ISTAT/openpolis). Sempre selezionabili in UI. */
+/** Nomi regione allineati a `public.comuni.region` (ISTAT). */
+export const ITALY_REGIONS = [
+  'Abruzzo',
+  'Basilicata',
+  'Calabria',
+  'Campania',
+  'Emilia-Romagna',
+  'Friuli-Venezia Giulia',
+  'Lazio',
+  'Liguria',
+  'Lombardia',
+  'Marche',
+  'Molise',
+  'Piemonte',
+  'Puglia',
+  'Sardegna',
+  'Sicilia',
+  'Toscana',
+  'Trentino-Alto Adige/Südtirol',
+  'Umbria',
+  "Valle d'Aosta/Vallée d'Aoste",
+  'Veneto',
 ] as const
+
+/** Alias UI → nome DB (ricerche vecchie / link con nomi corti). */
+export const ITALY_REGION_ALIASES: Record<string, string> = {
+  'Trentino-Alto Adige': 'Trentino-Alto Adige/Südtirol',
+  "Valle d'Aosta": "Valle d'Aosta/Vallée d'Aoste",
+}
+
+export function resolveItalyRegion(name: string): string {
+  return ITALY_REGION_ALIASES[name] ?? name
+}
+
+export const SEARCH_COUNTRIES = [{ code: 'IT', label: 'Italia' }] as const
 
 export type CompanyListParams = {
   search?: string
@@ -413,6 +511,39 @@ export type CompanyListResult = {
 export type DashboardViewer = {
   id: string
   role: UserRole
+}
+
+export type TeamDayStat = {
+  day: string
+  calls: number
+  accepted: number
+  paid: number
+}
+
+export type TeamPersonStats = {
+  userId: string
+  fullName: string
+  role: UserRole
+  active: boolean
+  dailyGoal: number
+  callsTotal: number
+  callsToday: number
+  callsWeek: number
+  calls30d: number
+  accepted: number
+  paid: number
+  rejected: number
+  noAnswer: number
+  callback: number
+  wrongNumber: number
+  assigned: number
+  days: TeamDayStat[]
+}
+
+export type TeamCallStats = {
+  fromDay: string
+  toDay: string
+  people: TeamPersonStats[]
 }
 
 export type CallRankingRow = {
@@ -454,6 +585,7 @@ export type ImportCompanyRow = {
   phone: string
   email: string | null
   website: string
+  address: string | null
   city: string
   province: string
   region: string
@@ -477,3 +609,4 @@ export type AdminUsersRequest =
   | ({ action: 'update' } & UpdateCollaboratorInput)
   | ({ action: 'set_active' } & SetActiveInput)
   | ({ action: 'reset_password' } & ResetPasswordInput)
+  | { action: 'delete'; user_id: string }

@@ -70,7 +70,7 @@ function CallbackList({
           return (
             <li key={item.id} className="flex items-center gap-2 px-3 py-2.5 sm:px-4">
               <Link
-                to={`${hrefBase}?q=${encodeURIComponent(item.name)}`}
+                to={`${hrefBase}${hrefBase.includes('?') ? '&' : '?'}q=${encodeURIComponent(item.name)}`}
                 className="min-w-0 flex-1 py-1"
               >
                 <span
@@ -118,7 +118,7 @@ function GoalBar({ current, goal }: { current: number; goal: number }) {
       </div>
       <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-canvas">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-primary-400 to-primary-700 transition-[width] duration-300"
+          className="sector-progress h-full rounded-full transition-[width] duration-300"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -166,7 +166,9 @@ export function DashboardPage() {
   }
 
   const isCollab = profile.role === 'collaboratore'
-  const callbacksHref = isCollab ? '/le-mie-aziende' : '/chiamate'
+  const callbacksHref = isCollab
+    ? '/le-mie-aziende?tab=da_richiamare'
+    : '/aziende?status=da_richiamare'
   const hasCallbacks = stats.callbacksOverdue.length > 0 || stats.callbacksToday.length > 0
 
   return (
@@ -267,7 +269,7 @@ export function DashboardPage() {
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold tabular-nums ${
                         index === 0
-                          ? 'bg-gradient-to-br from-primary-400 to-primary-700 text-white'
+                          ? 'bg-[var(--gc-sector-color)] text-white'
                           : 'bg-canvas text-muted'
                       }`}
                     >

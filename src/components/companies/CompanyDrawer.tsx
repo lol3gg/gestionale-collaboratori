@@ -8,6 +8,7 @@ import { useAddCompanyNote, useAssignCompany, useUpdateCompany } from '../../hoo
 import { useCompanyCalls, useRecordCall } from '../../hooks/useCalls'
 import { callbackIso } from '../../lib/calls'
 import { formatDate, formatDateTime } from '../../lib/format'
+import { displayAuthorName } from '../../lib/mapCompany'
 import { statusLabel } from '../../lib/labels'
 import { errorMessage } from '../../lib/validators'
 import { telHref } from '../../lib/phone'
@@ -69,6 +70,8 @@ export function CompanyDrawer({ company, people, profile, onClose }: CompanyDraw
     setForm(company ? toForm(company) : null)
     setErrors({})
     setNote('')
+    // Solo al cambio azienda: non sovrascrivere bozze mentre si edita.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- company?.id
   }, [company?.id])
 
   useEffect(() => {
@@ -228,7 +231,10 @@ export function CompanyDrawer({ company, people, profile, onClose }: CompanyDraw
                   <dt className="text-xs font-medium uppercase tracking-wide text-muted">Telefono</dt>
                   <dd className="mt-1 text-sm text-ink">
                     {company.phone ? (
-                      <a href={telHref(company.phone)} className="text-primary-700 hover:underline">
+                      <a
+                        href={telHref(company.phone, company.phone_e164)}
+                        className="text-primary-700 hover:underline"
+                      >
                         {company.phone}
                       </a>
                     ) : (
@@ -308,7 +314,7 @@ export function CompanyDrawer({ company, people, profile, onClose }: CompanyDraw
                   <li key={item.id} className="rounded-xl border border-line bg-canvas px-3 py-2">
                     <p className="text-sm text-ink">{item.body}</p>
                     <p className="mt-1 text-xs text-muted">
-                      {item.author_name} · {formatDateTime(item.created_at)}
+                      {displayAuthorName(item.author_id, item.author_name, people)} · {formatDateTime(item.created_at)}
                     </p>
                   </li>
                 ))}

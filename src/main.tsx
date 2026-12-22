@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { App } from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { ToastProvider } from './components/ui/Toast'
+import { SectorProvider } from './lib/sector'
 import { ThemeProvider } from './theme/ThemeProvider'
 import './index.css'
 
@@ -26,9 +27,11 @@ createRoot(root).render(
       <ThemeProvider>
         <ToastProvider>
           <AuthProvider>
-            <BrowserRouter>
-              <App />
-            </BrowserRouter>
+            <SectorProvider>
+              <BrowserRouter>
+                <App />
+              </BrowserRouter>
+            </SectorProvider>
           </AuthProvider>
         </ToastProvider>
       </ThemeProvider>

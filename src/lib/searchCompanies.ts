@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import type { PlacesSearchDraft, SearchProcessResponse } from '../types'
 import { isRecord } from './guards'
+import { readActiveSettoreId } from './sector'
 import { getSupabase, isSupabaseConfigured } from './supabase'
 
 function isErrorPayload(value: unknown): value is { error: string } {
@@ -39,12 +40,14 @@ export async function invokeSearchCompaniesStart(draft: PlacesSearchDraft): Prom
       country: draft.country,
       regions: draft.regions,
       provinces: draft.provinces ?? [],
+      comune_ids: draft.comune_ids ?? [],
       keywords: draft.keywords,
       max_requests: draft.max_requests,
       estimated_queries: draft.estimated_queries,
       estimated_cost_eur: draft.estimated_cost_eur,
       auto_add: draft.auto_add,
       name: draft.name,
+      settore_id: readActiveSettoreId(),
     },
   })
   if (error) throw new Error(await readInvokeError(error))
@@ -88,4 +91,15 @@ export async function invokeSearchCompaniesResume(searchId: string): Promise<Sea
   const payload = (data ?? {}) as SearchProcessResponse
   if (payload.error && !payload.search_id && !payload.paused) throw new Error(payload.error)
   return payload
+}
+
+export async function invokeSearchCompaniesCancel(searchId: string): Promise<SearchProcessResponse> {
+  if (!isSupabaseConfigured) {
+    throw new Error('Configura VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY')
+  }
+  const { data, error } = await getSupabase().functions.invoke('search-companies', {
+    body: { action: 'cancel', search_id: searchId },
+  })
+  if (error) throw new Error(await readInvokeError(error))
+  return (data ?? {}) as SearchProcessResponse
 }

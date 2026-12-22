@@ -2,13 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../auth/AuthProvider'
 import {
   createCollaborator,
+  decideSignup,
   getCollaborators,
+  listPeople,
   queryKeys,
+  resetCollaboratorPassword,
+  deleteCollaborator,
   setCollaboratorActive,
+  setCollaboratorSettori,
   updateCollaborator,
 } from '../lib/api'
 import { errorMessage } from '../lib/validators'
-import type { CollaboratorDraft } from '../types'
+import type { Collaborator, CollaboratorDraft } from '../types'
 import { useToast } from '../components/ui/Toast'
 
 export function useCollaborators() {
@@ -18,15 +23,26 @@ export function useCollaborators() {
   })
 }
 
+export function usePeople() {
+  return useQuery({
+    queryKey: queryKeys.people,
+    queryFn: listPeople,
+    staleTime: 60_000,
+  })
+}
+
 function useRefreshCollaboratorData() {
   const queryClient = useQueryClient()
   const { refreshProfile } = useAuth()
   return async () => {
-    await queryClient.invalidateQueries({ queryKey: queryKeys.collaborators })
-    await queryClient.invalidateQueries({ queryKey: ['companies'] })
-    await queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-    await queryClient.invalidateQueries({ queryKey: ['call-queue'] })
-    refreshProfile()
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.collaborators }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.people }),
+      queryClient.invalidateQueries({ queryKey: ['companies'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      queryClient.invalidateQueries({ queryKey: ['call-queue'] }),
+      refreshProfile(),
+    ])
   }
 }
 
@@ -66,6 +82,59 @@ export function useSetCollaboratorActive() {
     onSuccess: async (_data, input) => {
       await refresh()
       toast.success(input.active ? 'Account riattivato' : 'Collaboratore disattivato')
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  })
+}
+
+export function useDeleteCollaborator() {
+  const refresh = useRefreshCollaboratorData()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: (userId: string) => deleteCollaborator(userId),
+    onSuccess: async () => {
+      await refresh()
+      toast.success('Accesso eliminato')
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  })
+}
+
+export function useResetCollaboratorPassword() {
+  const toast = useToast()
+  return useMutation({
+    mutationFn: (input: { user_id: string; password: string; actor_id: string }) =>
+      resetCollaboratorPassword(input.user_id, input.password, input.actor_id),
+    onSuccess: () => {
+      toast.success('Password aggiornata')
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  })
+}
+
+export function useDecideSignup() {
+  const refresh = useRefreshCollaboratorData()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: (input: { user_id: string; accept: boolean; settore_ids?: string[] }) =>
+      decideSignup(input.user_id, input.accept, input.settore_ids ?? []),
+    onSuccess: async (_data, input) => {
+      await refresh()
+      toast.success(input.accept ? 'Accesso accettato' : 'Richiesta rifiutata')
+    },
+    onError: (error) => toast.error(errorMessage(error)),
+  })
+}
+
+export function useSetCollaboratorSettori() {
+  const refresh = useRefreshCollaboratorData()
+  const toast = useToast()
+  return useMutation({
+    mutationFn: (input: { collaborator: Collaborator; settore_ids: string[] }) =>
+      setCollaboratorSettori(input.collaborator, input.settore_ids),
+    onSuccess: async () => {
+      await refresh()
+      toast.success('Settori aggiornati')
     },
     onError: (error) => toast.error(errorMessage(error)),
   })

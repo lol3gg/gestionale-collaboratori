@@ -10,6 +10,7 @@ export type Database = {
           email: string
           role: 'admin' | 'collaboratore'
           active: boolean
+          approval_status: 'pending' | 'approved' | 'rejected'
           daily_goal: number
           created_at: string
         }
@@ -19,6 +20,7 @@ export type Database = {
           email?: string
           role?: 'admin' | 'collaboratore'
           active?: boolean
+          approval_status?: 'pending' | 'approved' | 'rejected'
           daily_goal?: number
           created_at?: string
         }
@@ -27,6 +29,7 @@ export type Database = {
           email?: string
           role?: 'admin' | 'collaboratore'
           active?: boolean
+          approval_status?: 'pending' | 'approved' | 'rejected'
           daily_goal?: number
         }
         Relationships: []
@@ -36,6 +39,7 @@ export type Database = {
           id: string
           name: string
           phone: string
+          phone_e164: string | null
           email: string | null
           website: string
           address: string | null
@@ -54,12 +58,14 @@ export type Database = {
           possible_duplicate: boolean
           similar_company_id: string | null
           duplicate_note: string | null
+          settore_id: string
           created_at: string
         }
         Insert: {
           id?: string
           name: string
           phone?: string
+          phone_e164?: string | null
           email?: string | null
           website?: string
           address?: string | null
@@ -78,11 +84,13 @@ export type Database = {
           possible_duplicate?: boolean
           similar_company_id?: string | null
           duplicate_note?: string | null
+          settore_id?: string
           created_at?: string
         }
         Update: {
           name?: string
           phone?: string
+          phone_e164?: string | null
           email?: string | null
           website?: string
           address?: string | null
@@ -101,6 +109,7 @@ export type Database = {
           possible_duplicate?: boolean
           similar_company_id?: string | null
           duplicate_note?: string | null
+          settore_id?: string
         }
         Relationships: []
       }
@@ -110,6 +119,7 @@ export type Database = {
           company_id: string
           author_id: string
           body: string
+          settore_id: string
           created_at: string
         }
         Insert: {
@@ -117,10 +127,12 @@ export type Database = {
           company_id: string
           author_id: string
           body: string
+          settore_id?: string
           created_at?: string
         }
         Update: {
           body?: string
+          settore_id?: string
         }
         Relationships: []
       }
@@ -132,6 +144,7 @@ export type Database = {
           outcome: string
           note: string | null
           callback_at: string | null
+          settore_id: string
           created_at: string
         }
         Insert: {
@@ -141,6 +154,7 @@ export type Database = {
           outcome: string
           note?: string | null
           callback_at?: string | null
+          settore_id?: string
           created_at?: string
         }
         Update: {
@@ -172,6 +186,7 @@ export type Database = {
           auto_add_to_companies: boolean
           import_batch_id: string | null
           summary: Json | null
+          settore_id: string
           status: string
           error_message: string | null
           created_at: string
@@ -198,6 +213,7 @@ export type Database = {
           auto_add_to_companies?: boolean
           import_batch_id?: string | null
           summary?: Json | null
+          settore_id?: string
           status?: string
           error_message?: string | null
           created_at?: string
@@ -222,6 +238,7 @@ export type Database = {
           auto_add_to_companies?: boolean
           import_batch_id?: string | null
           summary?: Json | null
+          settore_id?: string
           status?: string
           error_message?: string | null
           completed_at?: string | null
@@ -351,6 +368,7 @@ export type Database = {
         Row: {
           id: string
           search_id: string
+          settore_id: string
           status: string
           total_queries: number
           completed_queries: number
@@ -459,6 +477,7 @@ export type Database = {
         Row: {
           id: string
           search_id: string
+          settore_id: string
           google_place_id: string | null
           name: string
           phone: string
@@ -533,6 +552,8 @@ export type Database = {
           user_id: string
           starts_at: string
           ends_at: string
+          whatsapp_phone: string | null
+          settore_id: string
           created_at: string
         }
         Insert: {
@@ -541,10 +562,22 @@ export type Database = {
           user_id: string
           starts_at: string
           ends_at: string
+          whatsapp_phone?: string | null
+          settore_id?: string
           created_at?: string
         }
-        Update: never
-        Relationships: []
+        Update: {
+          settore_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'explanation_bookings_settore_id_fkey'
+            columns: ['settore_id']
+            isOneToOne: false
+            referencedRelation: 'settori'
+            referencedColumns: ['id']
+          },
+        ]
       }
       explanation_extra_slots: {
         Row: {
@@ -564,9 +597,120 @@ export type Database = {
         Update: never
         Relationships: []
       }
+      explanation_blocked_slots: {
+        Row: {
+          id: string
+          day: string
+          start_min: number
+          created_at: string
+          created_by: string | null
+        }
+        Insert: {
+          id?: string
+          day: string
+          start_min: number
+          created_at?: string
+          created_by?: string | null
+        }
+        Update: never
+        Relationships: []
+      }
+      admin_notices: {
+        Row: {
+          id: string
+          kind: 'signup' | 'call' | 'presence' | 'digest' | 'move'
+          dedupe_key: string
+          title: string
+          body: string
+          href: string
+          read_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          kind: 'signup' | 'call' | 'presence' | 'digest' | 'move'
+          dedupe_key: string
+          title: string
+          body: string
+          href: string
+          read_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          read_at?: string | null
+        }
+        Relationships: []
+      }
+      settori: {
+        Row: {
+          id: string
+          slug: string
+          nome: string
+          colore: string
+          attivo: boolean
+          ordine: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          slug: string
+          nome: string
+          colore: string
+          attivo?: boolean
+          ordine?: number
+          created_at?: string
+        }
+        Update: {
+          slug?: string
+          nome?: string
+          colore?: string
+          attivo?: boolean
+          ordine?: number
+        }
+        Relationships: []
+      }
+      collaboratore_settori: {
+        Row: {
+          user_id: string
+          settore_id: string
+        }
+        Insert: {
+          user_id: string
+          settore_id: string
+        }
+        Update: {
+          settore_id?: string
+        }
+        Relationships: []
+      }
+      settore_keywords: {
+        Row: {
+          settore_id: string
+          keywords: string[]
+          updated_at: string
+        }
+        Insert: {
+          settore_id: string
+          keywords?: string[]
+          updated_at?: string
+        }
+        Update: {
+          keywords?: string[]
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
-      [_ in never]: never
+      profile_names: {
+        Row: {
+          id: string
+          full_name: string
+          role: 'admin' | 'collaboratore'
+          active: boolean
+        }
+        Relationships: []
+      }
     }
     Functions: {
       record_call_outcome: {
@@ -591,19 +735,43 @@ export type Database = {
         Returns: Database['public']['Tables']['companies']['Row']
       }
       book_explanation: {
-        Args: { p_company_id: string; p_starts_at: string }
+        Args: { p_company_id: string; p_starts_at: string; p_whatsapp: string }
+        Returns: Database['public']['Tables']['explanation_bookings']['Row']
+      }
+      move_explanation: {
+        Args: { p_booking_id: string; p_starts_at: string }
         Returns: Database['public']['Tables']['explanation_bookings']['Row']
       }
       import_companies: {
-        Args: { p_rows: Json; p_policy?: string }
+        Args: { p_rows: Json; p_policy?: string; p_settore_id: string }
         Returns: Json
       }
-      dashboard_stats: {
+      collaborator_directory: {
         Args: Record<string, never>
         Returns: Json
       }
+      dashboard_stats: {
+        Args: { p_settore_id: string }
+        Returns: Json
+      }
+      team_call_stats: {
+        Args: { p_settore_id: string }
+        Returns: Json
+      }
+      my_account_status: {
+        Args: Record<string, never>
+        Returns: string
+      }
+      announce_app_entry: {
+        Args: Record<string, never>
+        Returns: undefined
+      }
+      mark_admin_notices_read: {
+        Args: { p_id?: string | null }
+        Returns: undefined
+      }
       next_company_for_call: {
-        Args: { p_skip?: string[] }
+        Args: { p_settore_id: string; p_skip?: string[] }
         Returns: Database['public']['Tables']['companies']['Row'] | null
       }
       max_claimed_companies: {
@@ -615,7 +783,12 @@ export type Database = {
         Returns: Json
       }
       estimate_places_search_regions: {
-        Args: { p_regions: string[]; p_keywords: string[]; p_provinces?: string[] | null }
+        Args: {
+          p_regions: string[]
+          p_keywords: string[]
+          p_provinces?: string[] | null
+          p_settore_id?: string | null
+        }
         Returns: Json
       }
       add_search_results_to_companies: {
@@ -624,6 +797,10 @@ export type Database = {
       }
       ingest_search_results_to_companies: {
         Args: { p_ids: string[]; p_batch_id?: string | null }
+        Returns: Json
+      }
+      insert_search_places: {
+        Args: { p_search_id: string; p_places: Json }
         Returns: Json
       }
       finalize_import_batch: {
@@ -637,6 +814,46 @@ export type Database = {
       get_search_coverage: {
         Args: { p_search_id: string }
         Returns: Json
+      }
+      comuni_count_by_region: {
+        Args: Record<string, never>
+        Returns: Json
+      }
+      get_places_search_keywords: {
+        Args: { p_settore_id: string }
+        Returns: string[]
+      }
+      set_places_search_keywords: {
+        Args: { p_settore_id: string; p_keywords: string[] }
+        Returns: string[]
+      }
+      slot_occupati: {
+        Args: { p_from: string; p_to: string }
+        Returns: { starts_at: string; ends_at: string }[]
+      }
+      consume_places_quota: {
+        Args: { p_needed: number }
+        Returns: Json
+      }
+      get_region_search_report: {
+        Args: { p_search_id: string }
+        Returns: Json
+      }
+      find_active_region_search: {
+        Args: { p_regions: string[]; p_provinces?: string[] | null }
+        Returns: string
+      }
+      list_search_provinces: {
+        Args: { p_settore_id: string }
+        Returns: Json
+      }
+      company_geo_options: {
+        Args: { p_settore_id: string; p_region?: string | null; p_province?: string | null }
+        Returns: Json
+      }
+      normalize_phone: {
+        Args: { p_raw: string }
+        Returns: string
       }
     }
     Enums: {

@@ -12,7 +12,9 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { Spinner } from '../components/ui/Spinner'
 import { useToast } from '../components/ui/Toast'
 import { useCollaborators } from '../hooks/useCollaborators'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useCompanies } from '../hooks/useCompanies'
+import { getCompanies } from '../lib/api'
 import { useProfile } from '../hooks/useProfile'
 import { type CompanyListFilters, type CompanySortKey } from '../lib/companies'
 import { downloadCsv } from '../lib/csv'
@@ -78,6 +80,7 @@ export function AziendePage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [bulk, setBulk] = useState<BulkAction | null>(null)
+  const [exporting, setExporting] = useState(false)
 
   const isAdmin = profile?.role === 'admin'
   const people = peopleQuery.data ?? []
@@ -91,9 +94,11 @@ export function AziendePage() {
     setFilters(filtersFromSearchParams(searchParams))
   }, [searchParams])
 
+  const debouncedSearch = useDebouncedValue(visibleFilters.search, 300)
+
   const listParams = useMemo<CompanyListParams>(
     () => ({
-      search: visibleFilters.search,
+      search: debouncedSearch,
       status: visibleFilters.status,
       region: visibleFilters.region,
       province: visibleFilters.province,
@@ -105,7 +110,7 @@ export function AziendePage() {
       page,
       pageSize: PAGE_SIZE,
     }),
-    [visibleFilters, sort, page, searchParams],
+    [visibleFilters, debouncedSearch, sort, page, searchParams],
   )
 
   const query = useCompanies(profile, listParams)
@@ -119,7 +124,7 @@ export function AziendePage() {
 
   useEffect(() => {
     setPage(0)
-  }, [filters, sort])
+  }, [debouncedSearch, filters.status, filters.region, filters.province, filters.assignee, filters.phone, sort])
 
   useEffect(() => {
     const ids = new Set(companies.map((company) => company.id))
@@ -130,45 +135,71 @@ export function AziendePage() {
     if (openId && !ids.has(openId)) setOpenId(null)
   }, [companies, openId])
 
+  const csvHeaders = [
+    'nome',
+    'città',
+    'provincia',
+    'regione',
+    'indirizzo',
+    'telefono',
+    'email',
+    'sito',
+    'dipendenti',
+    'stato',
+    'assegnato a',
+    'data inserimento',
+  ]
+
+  const toCsvRow = (company: Company) => [
+    company.name,
+    company.city,
+    company.province,
+    company.region,
+    company.address ?? '',
+    company.phone,
+    company.email ?? '',
+    company.website,
+    company.employees === null ? '' : String(company.employees),
+    statusLabel(company.status),
+    assigneeName(company.assignee_id),
+    formatDate(company.created_at),
+  ]
+
   const exportRows = () => {
-    downloadCsv(
-      'aziende.csv',
-      [
-        'nome',
-        'città',
-        'provincia',
-        'regione',
-        'indirizzo',
-        'telefono',
-        'email',
-        'sito',
-        'dipendenti',
-        'stato',
-        'assegnato a',
-        'data inserimento',
-      ],
-      companies.map((company) => [
-        company.name,
-        company.city,
-        company.province,
-        company.region,
-        company.address ?? '',
-        company.phone,
-        company.email ?? '',
-        company.website,
-        company.employees === null ? '' : String(company.employees),
-        statusLabel(company.status),
-        assigneeName(company.assignee_id),
-        formatDate(company.created_at),
-      ]),
-    )
+    downloadCsv('aziende.csv', csvHeaders, companies.map(toCsvRow))
     toast.success('CSV esportato (pagina corrente)')
   }
 
-  if (loading || !profile || query.isPending) {
+  const exportAllRows = async () => {
+    setExporting(true)
+    try {
+      const pageSize = 1000
+      const rows: Company[] = []
+      let pageIndex = 0
+      let total = 0
+      do {
+        const result = await getCompanies({ ...listParams, page: pageIndex, pageSize })
+        rows.push(...result.companies)
+        total = result.total
+        pageIndex += 1
+        if (result.companies.length === 0) break
+      } while (rows.length < total)
+      downloadCsv('aziende.csv', csvHeaders, rows.map(toCsvRow))
+      toast.success(`CSV esportato (${rows.length})`)
+    } catch (error) {
+      toast.error(errorMessage(error))
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const firstLoad = query.isPending && !query.data
+  const refreshing = query.isFetching && Boolean(query.data)
+
+  if (loading || !profile || firstLoad) {
     return (
       <section>
-        <PageHeader title="Aziende" />
+        <PageHeader title="Anagrafica" />
         <div className="flex justify-center py-24">
           <Spinner className="h-8 w-8 text-primary-600" />
         </div>
@@ -177,17 +208,25 @@ export function AziendePage() {
   }
 
   return (
-    <section>
+    <section className="min-w-0 overflow-x-hidden">
       <PageHeader
-        title="Aziende"
-        description="Tutte le aziende del portafoglio."
+        title="Anagrafica"
+        description="Gestione completa: import, export, assegnazioni e stati."
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex max-w-full flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setImportOpen(true)}>
               Importa CSV
             </Button>
             <Button variant="secondary" disabled={companies.length === 0} onClick={exportRows}>
-              Esporta CSV
+              Esporta pagina
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={total === 0 || exporting}
+              loading={exporting}
+              onClick={() => void exportAllRows()}
+            >
+              Esporta tutti i filtri
             </Button>
             <Button onClick={() => setCreateOpen(true)}>Aggiungi azienda</Button>
           </div>
@@ -251,6 +290,7 @@ export function AziendePage() {
             />
           ) : (
             <>
+              <div className={refreshing ? 'opacity-60' : undefined}>
               <CompanyTable
                 rows={companies}
                 people={people}
@@ -281,6 +321,7 @@ export function AziendePage() {
                 }}
                 onOpen={(company: Company) => setOpenId(company.id)}
               />
+              </div>
               <div className="mt-4 flex flex-col gap-3 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
                 <p>
                   {total === 0

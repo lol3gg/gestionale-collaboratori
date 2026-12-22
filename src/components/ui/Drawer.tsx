@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode, type TouchEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { lockBodyScroll, unlockBodyScroll } from '../../lib/bodyScrollLock'
 
 type DrawerProps = {
   open: boolean
@@ -8,9 +9,10 @@ type DrawerProps = {
   description?: string
   onClose: () => void
   children: ReactNode
+  footer?: ReactNode
 }
 
-export function Drawer({ open, title, description, onClose, children }: DrawerProps) {
+export function Drawer({ open, title, description, onClose, children, footer }: DrawerProps) {
   const startY = useRef<number | null>(null)
 
   useEffect(() => {
@@ -19,11 +21,10 @@ export function Drawer({ open, title, description, onClose, children }: DrawerPr
       if (event.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', onKey)
-    const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    lockBodyScroll()
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = previous
+      unlockBodyScroll()
     }
   }, [open, onClose])
 
@@ -41,7 +42,7 @@ export function Drawer({ open, title, description, onClose, children }: DrawerPr
   if (!open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-end md:items-stretch">
+    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-4">
       <button
         type="button"
         className="absolute inset-0 bg-ink/40 backdrop-blur-[2px] animate-[fade-in_150ms_ease-out]"
@@ -54,7 +55,7 @@ export function Drawer({ open, title, description, onClose, children }: DrawerPr
         aria-labelledby="drawer-title"
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
-        className="relative z-10 flex max-h-[92vh] w-full flex-col rounded-t-[1.25rem] bg-surface shadow-lift animate-[sheet-up_180ms_ease-out] md:h-full md:max-h-none md:max-w-lg md:rounded-none md:shadow-xl md:animate-none"
+        className="relative z-10 flex max-h-[min(92vh,92dvh)] w-full max-w-3xl flex-col rounded-t-[1.25rem] bg-surface pb-[env(safe-area-inset-bottom)] shadow-lift animate-[sheet-up_180ms_ease-out] md:max-h-[min(90vh,90dvh)] md:rounded-2xl md:pb-0 md:shadow-xl md:animate-[fade-in_150ms_ease-out]"
       >
         <div className="flex justify-center pt-3 md:hidden">
           <span className="h-1 w-10 rounded-full bg-line" aria-hidden="true" />
@@ -75,7 +76,12 @@ export function Drawer({ open, title, description, onClose, children }: DrawerPr
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 [-webkit-overflow-scrolling:touch]">
+          {children}
+        </div>
+        {footer ? (
+          <div className="shrink-0 border-t border-line bg-surface px-5 py-4">{footer}</div>
+        ) : null}
       </aside>
     </div>,
     document.body,

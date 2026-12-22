@@ -1,4 +1,4 @@
-import type { Profile, UserRole } from '../types'
+import type { ApprovalStatus, Profile, UserRole } from '../types'
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -6,6 +6,10 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function isUserRole(value: unknown): value is UserRole {
   return value === 'admin' || value === 'collaboratore'
+}
+
+export function isApprovalStatus(value: unknown): value is ApprovalStatus {
+  return value === 'pending' || value === 'approved' || value === 'rejected'
 }
 
 export function parseProfile(value: unknown): Profile | null {
@@ -33,6 +37,7 @@ export function parseProfile(value: unknown): Profile | null {
     email,
     role,
     active,
+    approval_status: isApprovalStatus(value.approval_status) ? value.approval_status : 'approved',
     daily_goal: typeof dailyGoal === 'number' && dailyGoal >= 1 ? dailyGoal : 30,
     created_at: createdAt,
   }

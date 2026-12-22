@@ -1,34 +1,6 @@
 -- =============================================================================
--- Ricerca collegata: stime per province, accesso anon (AUTH_BYPASS preview),
--- lettura comuni / job / risultati per la UI senza login.
+-- Ricerca collegata: stime per province + preview comuni (solo admin autenticato)
 -- =============================================================================
-
--- Lettura geo e risultati ricerca per anteprima senza JWT utente
-grant select on table public.comuni to anon;
-grant select on table public.search_jobs to anon;
-grant select on table public.search_cells to anon;
-grant select on table public.search_results to anon;
-grant select on table public.import_batches to anon;
-
-drop policy if exists temp_anon_comuni_select on public.comuni;
-create policy temp_anon_comuni_select
-  on public.comuni for select to anon using (true);
-
-drop policy if exists temp_anon_search_jobs_select on public.search_jobs;
-create policy temp_anon_search_jobs_select
-  on public.search_jobs for select to anon using (true);
-
-drop policy if exists temp_anon_search_cells_select on public.search_cells;
-create policy temp_anon_search_cells_select
-  on public.search_cells for select to anon using (true);
-
-drop policy if exists temp_anon_search_results_select on public.search_results;
-create policy temp_anon_search_results_select
-  on public.search_results for select to anon using (true);
-
-drop policy if exists temp_anon_import_batches_select on public.import_batches;
-create policy temp_anon_import_batches_select
-  on public.import_batches for select to anon using (true);
 
 -- Stima multi-regione + province (1 richiesta = 1 comune × keyword)
 drop function if exists public.estimate_places_search_regions(text[], text[]);
@@ -53,8 +25,7 @@ declare
   v_cost_each numeric;
   v_preview jsonb;
 begin
-  -- Anteprima anon (AUTH_BYPASS) oppure admin autenticato
-  if auth.role() = 'authenticated' and not public.is_admin() then
+  if not public.is_admin() then
     raise exception 'Solo admin';
   end if;
 
@@ -122,10 +93,9 @@ begin
 end;
 $$;
 
-revoke all on function public.estimate_places_search_regions(text[], text[], text[]) from public;
-grant execute on function public.estimate_places_search_regions(text[], text[], text[]) to authenticated, anon;
+revoke all on function public.estimate_places_search_regions(text[], text[], text[]) from public, anon;
+grant execute on function public.estimate_places_search_regions(text[], text[], text[]) to authenticated;
 
--- Copertura leggibile anche in anteprima anon
 create or replace function public.get_search_coverage(p_search_id uuid)
 returns jsonb
 language plpgsql
@@ -145,7 +115,7 @@ declare
   v_cells_error int;
   v_uncovered jsonb;
 begin
-  if auth.role() = 'authenticated' and not public.is_admin() then
+  if not public.is_admin() then
     raise exception 'Solo admin';
   end if;
 
@@ -207,5 +177,5 @@ begin
 end;
 $$;
 
-revoke all on function public.get_search_coverage(uuid) from public;
-grant execute on function public.get_search_coverage(uuid) to authenticated, anon;
+revoke all on function public.get_search_coverage(uuid) from public, anon;
+grant execute on function public.get_search_coverage(uuid) to authenticated;

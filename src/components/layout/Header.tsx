@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthProvider'
 import { useProfile } from '../../hooks/useProfile'
-import { AUTH_BYPASS } from '../../lib/authBypass'
 import { roleLabel } from '../../lib/labels'
 import { Badge } from '../ui/Badge'
 import { Button } from '../ui/Button'
@@ -11,16 +9,17 @@ import { DevologyLogo } from '../brand/DevologyLogo'
 import { initialsFrom } from '../../lib/initials'
 import { usePageTitleValue } from './PageTitleContext'
 import { ProfileSheet } from '../profile/ProfileSheet'
+import { NoticeBell } from './NoticeBell'
+import { useSector } from '../../lib/sector'
 
 export function Header() {
   const { profile } = useProfile()
-  const { logout, realRole, viewingAsCollaborator, setViewAsCollaborator } = useAuth()
-  const navigate = useNavigate()
+  const { logout } = useAuth()
+  const { settori, activeId, setActiveId, showSelector } = useSector()
   const title = usePageTitleValue()
   const [menuOpen, setMenuOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
-  const canSwitchRole = realRole === 'admin'
 
   useEffect(() => {
     if (!menuOpen) return
@@ -42,6 +41,7 @@ export function Header() {
 
   const displayName = profile.full_name || profile.email
   const initials = initialsFrom(displayName)
+  const choices = settori.filter((item) => item.attivo)
 
   const openProfile = () => {
     setMenuOpen(false)
@@ -53,33 +53,9 @@ export function Header() {
     void logout()
   }
 
-  const switchToCollaborator = () => {
-    setMenuOpen(false)
-    setViewAsCollaborator(true)
-    navigate('/le-mie-aziende', { replace: true })
-  }
-
-  const switchToAdmin = () => {
-    setMenuOpen(false)
-    setViewAsCollaborator(false)
-    navigate('/dashboard', { replace: true })
-  }
-
   return (
     <>
       <div className="sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
-        {viewingAsCollaborator ? (
-          <div className="flex items-center justify-between gap-3 border-b border-warning-fg/20 bg-warning-bg px-4 py-2 text-[13px] text-warning-fg md:px-8">
-            <p className="min-w-0 font-medium">Stai vedendo l’app come collaboratore</p>
-            <button
-              type="button"
-              className="shrink-0 rounded-lg px-2 py-1 font-semibold underline-offset-2 hover:underline"
-              onClick={switchToAdmin}
-            >
-              Torna ad admin
-            </button>
-          </div>
-        ) : null}
         <header className="border-b border-line/90 glass-panel">
         <div className="relative flex h-14 w-full min-w-0 items-center px-4 md:h-16 md:px-8">
           <div className="flex w-full items-center md:hidden">
@@ -90,11 +66,26 @@ export function Header() {
               {title}
             </h1>
             <div className="relative flex w-auto shrink-0 items-center gap-1.5" ref={menuRef}>
-              <ThemeToggle compact className="min-h-9 w-9 px-0" />
+              {showSelector ? (
+                <select
+                  aria-label="Settore"
+                  value={activeId ?? ''}
+                  onChange={(event) => setActiveId(event.target.value)}
+                  className="h-11 max-w-[7.5rem] rounded-xl border border-line border-l-[3px] border-l-[var(--gc-sector-color)] bg-surface px-2 text-xs font-semibold text-ink"
+                >
+                  {choices.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.nome}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              {profile.role === 'admin' ? <NoticeBell /> : null}
+              <ThemeToggle compact className="min-h-11 min-w-11 px-0" />
               <button
                 type="button"
                 onClick={() => setMenuOpen((open) => !open)}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-primary-400 to-primary-700 text-xs font-bold text-white shadow-sm transition-transform duration-150 active:scale-[0.98]"
+                className="flex h-11 w-11 items-center justify-center rounded-full bg-ink text-xs font-bold text-surface shadow-sm transition-transform duration-150 active:scale-[0.98]"
                 aria-label="Menu account"
                 aria-expanded={menuOpen}
               >
@@ -104,10 +95,7 @@ export function Header() {
                 <div className="absolute right-0 top-12 z-30 w-56 overflow-hidden rounded-2xl border border-line bg-surface py-1 shadow-card animate-[fade-in_150ms_ease-out]">
                   <div className="border-b border-line px-3 py-2.5">
                     <p className="truncate text-sm font-medium text-ink">{displayName}</p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {roleLabel(profile.role)}
-                      {viewingAsCollaborator ? ' (anteprima)' : ''}
-                    </p>
+                    <p className="mt-0.5 text-xs text-muted">{roleLabel(profile.role)}</p>
                   </div>
                   <button
                     type="button"
@@ -116,49 +104,37 @@ export function Header() {
                   >
                     Profilo
                   </button>
-                  {canSwitchRole && !viewingAsCollaborator ? (
-                    <button
-                      type="button"
-                      className="flex min-h-11 w-full items-center px-3 text-left text-[15px] text-ink hover:bg-canvas"
-                      onClick={switchToCollaborator}
-                    >
-                      Vedi come collaboratore
-                    </button>
-                  ) : null}
-                  {viewingAsCollaborator ? (
-                    <button
-                      type="button"
-                      className="flex min-h-11 w-full items-center px-3 text-left text-[15px] text-ink hover:bg-canvas"
-                      onClick={switchToAdmin}
-                    >
-                      Torna ad admin
-                    </button>
-                  ) : null}
-                  {!AUTH_BYPASS ? (
-                    <button
-                      type="button"
-                      className="flex min-h-11 w-full items-center px-3 text-left text-[15px] text-ink hover:bg-canvas"
-                      onClick={signOut}
-                    >
-                      Esci
-                    </button>
-                  ) : null}
+                  <button
+                    type="button"
+                    className="flex min-h-11 w-full items-center px-3 text-left text-[15px] text-ink hover:bg-canvas"
+                    onClick={signOut}
+                  >
+                    Esci
+                  </button>
                 </div>
               ) : null}
             </div>
           </div>
 
           <div className="hidden w-full items-center justify-end gap-3 md:flex">
-            <ThemeToggle compact className="min-h-10 w-10 px-0" />
-            {canSwitchRole ? (
-              <Button
-                variant="secondary"
-                className="shrink-0"
-                onClick={viewingAsCollaborator ? switchToAdmin : switchToCollaborator}
-              >
-                {viewingAsCollaborator ? 'Torna ad admin' : 'Vedi come collaboratore'}
-              </Button>
+            {showSelector ? (
+              <label className="flex min-w-0 items-center gap-2 text-sm text-muted">
+                <span className="shrink-0">Settore</span>
+                <select
+                  value={activeId ?? ''}
+                  onChange={(event) => setActiveId(event.target.value)}
+                  className="h-10 max-w-[14rem] rounded-xl border border-line border-l-[3px] border-l-[var(--gc-sector-color)] bg-surface px-3 text-sm font-semibold text-ink"
+                >
+                  {choices.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
             ) : null}
+            {profile.role === 'admin' ? <NoticeBell /> : null}
+            <ThemeToggle compact className="min-h-10 w-10 px-0" />
             <button
               type="button"
               onClick={openProfile}
@@ -167,19 +143,14 @@ export function Header() {
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-ink">{displayName}</p>
               </div>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-400 to-primary-700 text-xs font-bold text-white">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-surface">
                 {initials}
               </span>
             </button>
-            <Badge variant={profile.role === 'admin' ? 'info' : 'neutral'}>
-              {roleLabel(profile.role)}
-              {viewingAsCollaborator ? ' · anteprima' : ''}
-            </Badge>
-            {!AUTH_BYPASS ? (
-              <Button variant="secondary" className="shrink-0" onClick={signOut}>
-                Esci
-              </Button>
-            ) : null}
+            <Badge variant={profile.role === 'admin' ? 'info' : 'neutral'}>{roleLabel(profile.role)}</Badge>
+            <Button variant="secondary" className="shrink-0" onClick={signOut}>
+              Esci
+            </Button>
           </div>
         </div>
       </header>

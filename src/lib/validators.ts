@@ -23,7 +23,8 @@ export function validateEmail(value: string): string | null {
 }
 
 export function validatePassword(value: string): string | null {
-  if (value.length < 8) return 'La password deve avere almeno 8 caratteri'
+  if (value.length < 1) return 'Inserisci una password'
+  if (value.length < 6) return 'La password deve avere almeno 6 caratteri'
   if (value.length > 72) return 'La password non può superare 72 caratteri'
   return null
 }
@@ -78,7 +79,7 @@ export function mapRpcError(message: string): string {
     if (lower.includes(needle.toLowerCase())) return label
   }
 
-  if (/già assegnata|non autenticato|profilo assente|disattivato|orario|prenot|annullare|azienda non|chiamata non|solo l’admin|solo l'admin|seleziona un esito|indica data|scegli una data|nota non può|policy non valida|rows deve|nome obbligatorio/i.test(cleaned)) {
+  if (/già assegnata|non autenticato|profilo assente|disattivato|orario|prenot|annullare|azienda non|chiamata non|solo l’admin|solo l'admin|seleziona un esito|indica data|scegli una data|nota non può|policy non valida|rows deve|nome obbligatorio|senza telefono|limite di/i.test(cleaned)) {
     return cleaned
   }
 

@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { telHref } from '../../lib/phone'
-import { formatDate } from '../../lib/format'
 import { websiteHref, websiteLabel, type CompanySortKey } from '../../lib/companies'
 import type { Collaborator, Company } from '../../types'
 import { Table, type Column } from '../ui/Table'
@@ -102,18 +101,36 @@ export function CompanyTable({
     {
       key: 'name',
       header: sortHeader('Nome', 'name'),
-      cell: (row) => <span className="font-medium text-ink">{row.name}</span>,
+      className: 'w-[28%]',
+      cell: (row) => (
+        <span className="block truncate font-medium text-ink" title={row.name}>
+          {row.name}
+        </span>
+      ),
     },
-    { key: 'city', header: sortHeader('Città', 'city'), cell: (row) => row.city || '—' },
-    { key: 'province', header: sortHeader('Provincia', 'province'), cell: (row) => row.province || '—' },
+    {
+      key: 'city',
+      header: sortHeader('Città', 'city'),
+      className: 'w-[16%]',
+      cell: (row) => {
+        const loc = [row.city, row.province].filter(Boolean).join(' · ') || '—'
+        return (
+          <span className="block truncate" title={loc}>
+            {loc}
+          </span>
+        )
+      },
+    },
     {
       key: 'phone',
-      header: sortHeader('Telefono', 'phone'),
+      header: sortHeader('Tel.', 'phone'),
+      className: 'w-[14%]',
       cell: (row) =>
         row.phone ? (
           <a
-            href={telHref(row.phone)}
-            className="text-primary-700 hover:underline"
+            href={telHref(row.phone, row.phone_e164)}
+            className="block truncate text-primary-700 hover:underline"
+            title={row.phone}
             onClick={(event) => event.stopPropagation()}
           >
             {row.phone}
@@ -122,61 +139,85 @@ export function CompanyTable({
           '—'
         ),
     },
-    {
-      key: 'website',
-      header: sortHeader('Sito', 'website'),
-      cell: (row) => {
-        const href = websiteHref(row.website)
-        if (!href) return row.website || '—'
-        return (
-          <a
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            className="text-primary-700 hover:underline"
-            onClick={(event) => event.stopPropagation()}
-          >
-            {websiteLabel(row.website)}
-          </a>
-        )
-      },
-    },
   )
 
   if (showEmail) {
     columns.push({
       key: 'email',
       header: sortHeader('Email', 'email'),
-      cell: (row) => row.email ?? '—',
+      className: 'w-[14%]',
+      cell: (row) => (
+        <span className="block truncate" title={row.email ?? undefined}>
+          {row.email ?? '—'}
+        </span>
+      ),
     })
   }
 
   if (showEmployees) {
     columns.push({
       key: 'employees',
-      header: sortHeader('Dipendenti', 'employees'),
-      className: 'text-right',
+      header: sortHeader('Dip.', 'employees'),
+      className: 'w-[8%] text-right',
       cell: (row) => (row.employees === null ? '—' : <span className="tabular-nums">{row.employees}</span>),
     })
   }
 
   columns.push(
     {
+      key: 'website',
+      header: sortHeader('Sito', 'website'),
+      className: 'w-[12%]',
+      cell: (row) => {
+        const href = websiteHref(row.website)
+        const label = websiteLabel(row.website) || row.website || '—'
+        if (!href) {
+          return (
+            <span className="block truncate" title={row.website || undefined}>
+              {label}
+            </span>
+          )
+        }
+        return (
+          <a
+            href={href}
+            target="_blank"
+            rel="noreferrer"
+            className="block truncate text-primary-700 hover:underline"
+            title={label}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {label}
+          </a>
+        )
+      },
+    },
+    {
       key: 'status',
       header: sortHeader('Stato', 'status'),
+      className: 'w-[12%]',
       cell: (row) => <CompanyStatusBadge status={row.status} />,
     },
     {
       key: 'assignee',
-      header: sortHeader('Assegnato a', 'assignee'),
-      cell: (row) => assigneeLabel(row.assignee_id, people),
-    },
-    {
-      key: 'created_at',
-      header: sortHeader('Data inserimento', 'created_at'),
-      cell: (row) => formatDate(row.created_at),
+      header: sortHeader('Assegnato', 'assignee'),
+      className: 'w-[14%]',
+      cell: (row) => {
+        const label = assigneeLabel(row.assignee_id, people)
+        return (
+          <span className="block truncate" title={label}>
+            {label}
+          </span>
+        )
+      },
     },
   )
+
+  if (selectable) {
+    // checkbox already added; keep narrow
+    const selectCol = columns[0]
+    if (selectCol?.key === 'select') selectCol.className = 'w-10'
+  }
 
   return (
     <>

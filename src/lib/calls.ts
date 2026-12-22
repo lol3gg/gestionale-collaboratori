@@ -1,16 +1,85 @@
-import type { CallLog, Company, CompanyStatus } from '../types'
+import type { CallLog, Company } from '../types'
 
-export type CallTab = 'da_chiamare' | 'da_riprovare' | 'da_richiamare' | 'mie' | 'chiusi'
+export type CallTab =
+  | 'da_chiamare'
+  | 'da_richiamare'
+  | 'accettato'
+  | 'pagato'
+  | 'rifiutato'
+  | 'numero_errato'
+  | 'mie'
 
 export const CALL_TABS: { id: CallTab; label: string }[] = [
   { id: 'da_chiamare', label: 'Da chiamare' },
-  { id: 'da_riprovare', label: 'Da riprovare' },
   { id: 'da_richiamare', label: 'Da richiamare' },
+  { id: 'accettato', label: 'Accettato' },
+  { id: 'pagato', label: 'Pagato' },
+  { id: 'rifiutato', label: 'Rifiutato' },
+  { id: 'numero_errato', label: 'Numero errato' },
   { id: 'mie', label: 'Le mie' },
-  { id: 'chiusi', label: 'Chiusi' },
 ]
 
-const CLOSED: CompanyStatus[] = ['accettato', 'rifiutato', 'numero_errato']
+/** Esiti chiusi: una scheda ciascuno, senza il contenitore unico «Chiusi». */
+export const CLOSED_CALL_TABS: CallTab[] = ['accettato', 'pagato', 'rifiutato', 'numero_errato']
+
+export function visibleTabCounts(
+  visible: CallTab[],
+  current: CallTab,
+  fetched: Partial<Record<CallTab, number>>,
+  currentTotal: number,
+): Record<CallTab, number> {
+  const counts = emptyCallTabCounts()
+  for (const id of visible) {
+    counts[id] = id === current ? currentTotal : (fetched[id] ?? 0)
+  }
+  return counts
+}
+
+export function emptyCallTabCounts(): Record<CallTab, number> {
+  return {
+    da_chiamare: 0,
+    da_richiamare: 0,
+    accettato: 0,
+    pagato: 0,
+    rifiutato: 0,
+    numero_errato: 0,
+    mie: 0,
+  }
+}
+
+/** Schede coda collaboratore: senza “Le mie” (già è la pagina). */
+export const COLLABORATOR_CALL_TABS = CALL_TABS.filter((tab) => tab.id !== 'mie')
+
+const ACCEPT_RETURN_KEY = 'devology_accept_return_tab'
+
+export function isCallTab(value: string | null): value is CallTab {
+  return CALL_TABS.some((tab) => tab.id === value)
+}
+
+/** Dopo «Accettato», il ritorno dal calendario riapre quella scheda. L’azienda non si cancella. */
+export function rememberAcceptedReturn(): void {
+  try {
+    sessionStorage.setItem(ACCEPT_RETURN_KEY, 'accettato')
+  } catch {
+    // sessionStorage non disponibile
+  }
+}
+
+export function peekAcceptedReturn(): boolean {
+  try {
+    return sessionStorage.getItem(ACCEPT_RETURN_KEY) === 'accettato'
+  } catch {
+    return false
+  }
+}
+
+export function clearAcceptedReturn(): void {
+  try {
+    sessionStorage.removeItem(ACCEPT_RETURN_KEY)
+  } catch {
+    // sessionStorage non disponibile
+  }
+}
 
 export function latestUndoableLog(companyId: string, logs: CallLog[], userId: string, isAdmin: boolean): CallLog | null {
   const history = logs
@@ -30,10 +99,15 @@ export function companyCallHistory(companyId: string, logs: CallLog[]): CallLog[
 
 /** Scheda primaria: mutua esclusione (Le mie non duplica le schede per stato). */
 export function primaryCallTab(company: Company, userId: string): CallTab {
-  if (CLOSED.includes(company.status)) return 'chiusi'
+  if (
+    company.status === 'accettato' ||
+    company.status === 'rifiutato' ||
+    company.status === 'numero_errato'
+  ) {
+    return company.status
+  }
+  if (company.status === 'da_richiamare' || company.status === 'non_risponde') return 'da_richiamare'
   if (company.assignee_id === userId) return 'mie'
-  if (company.status === 'da_richiamare') return 'da_richiamare'
-  if (company.status === 'non_risponde') return 'da_riprovare'
   return 'da_chiamare'
 }
 
@@ -59,29 +133,12 @@ function lastWorkedAt(company: Company, logs: CallLog[]): string {
   return times.sort((left, right) => left.localeCompare(right)).at(-1) ?? company.created_at
 }
 
-/** Tentativo non_risponde più vecchio (o created_at azienda). */
-function oldestRetryAttemptAt(company: Company, logs: CallLog[]): string {
-  const times = logs
-    .filter((log) => log.company_id === company.id && log.outcome === 'non_risponde')
-    .map((log) => log.created_at)
-    .sort((left, right) => left.localeCompare(right))
-  return times[0] ?? company.created_at
-}
-
 export function sortCallQueue(companies: Company[], tab: CallTab, logs: CallLog[]): Company[] {
   const copy = [...companies]
   if (tab === 'da_richiamare') {
     copy.sort(
       (left, right) =>
         (left.callback_at ?? '').localeCompare(right.callback_at ?? '') ||
-        left.name.localeCompare(right.name, 'it'),
-    )
-    return copy
-  }
-  if (tab === 'da_riprovare') {
-    copy.sort(
-      (left, right) =>
-        oldestRetryAttemptAt(left, logs).localeCompare(oldestRetryAttemptAt(right, logs)) ||
         left.name.localeCompare(right.name, 'it'),
     )
     return copy

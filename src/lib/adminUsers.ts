@@ -37,3 +37,17 @@ export async function invokeAdminUsers(body: AdminUsersRequest): Promise<void> {
   if (error) throw new Error(await readInvokeError(error))
   if (isErrorPayload(data)) throw new Error(data.error)
 }
+
+export async function registerAccount(body: {
+  full_name: string
+  email: string
+  password: string
+  role: 'admin' | 'collaboratore'
+}): Promise<void> {
+  if (!isSupabaseConfigured) {
+    throw new Error('Configura VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY')
+  }
+  const { data, error } = await getSupabase().functions.invoke('register-account', { body })
+  if (error) throw new Error(await readInvokeError(error))
+  if (isErrorPayload(data)) throw new Error(data.error)
+}

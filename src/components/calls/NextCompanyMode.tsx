@@ -8,7 +8,7 @@ import { Spinner } from '../ui/Spinner'
 import { CompanyContactActions } from './CompanyContactActions'
 import { CallbackModal } from './CallbackModal'
 import { getCallLogs, getNextCompany } from '../../lib/api'
-import { attemptsToday, companyCallHistory } from '../../lib/calls'
+import { attemptsToday, companyCallHistory, rememberAcceptedReturn } from '../../lib/calls'
 import { isCallbackOverdue } from '../../lib/callbacks'
 import { formatDateTime } from '../../lib/format'
 import { statusLabel } from '../../lib/labels'
@@ -16,6 +16,8 @@ import { errorMessage } from '../../lib/validators'
 import { CompanyStatusBadge } from '../companies/CompanyStatusBadge'
 import type { CallLog, Company, CompanyStatus, Profile } from '../../types'
 import { useRecordCall, useUndoCall } from '../../hooks/useCalls'
+import { usePeople } from '../../hooks/useCollaborators'
+import { displayAuthorName } from '../../lib/mapCompany'
 import { outcomeButtonClass, statusEdgeClass } from '../../lib/statusColors'
 
 const OUTCOMES: { outcome: CompanyStatus; label: string }[] = [
@@ -29,12 +31,15 @@ type NextCompanyModeProps = {
   open: boolean
   profile: Profile
   onClose: () => void
+  onOutcomeSaved?: (outcome: CompanyStatus) => void
 }
 
-export function NextCompanyMode({ open, profile, onClose }: NextCompanyModeProps) {
+export function NextCompanyMode({ open, profile, onClose, onOutcomeSaved }: NextCompanyModeProps) {
   const toast = useToast()
   const navigate = useNavigate()
   const record = useRecordCall(profile)
+  const peopleQuery = usePeople()
+  const people = peopleQuery.data ?? []
   const undo = useUndoCall(profile)
   const [company, setCompany] = useState<Company | null>(null)
   const [logs, setLogs] = useState<CallLog[]>([])
@@ -43,11 +48,13 @@ export function NextCompanyMode({ open, profile, onClose }: NextCompanyModeProps
   const [note, setNote] = useState('')
   const [callbackOpen, setCallbackOpen] = useState(false)
   const [empty, setEmpty] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const loadNext = useCallback(
     async (skips: string[]) => {
       setLoading(true)
       setEmpty(false)
+      setLoadError(null)
       try {
         const next = await getNextCompany(skips)
         if (!next) {
@@ -58,14 +65,23 @@ export function NextCompanyMode({ open, profile, onClose }: NextCompanyModeProps
         }
         setCompany(next)
         setNote('')
-        const history = await getCallLogs(next.id, {
-          id: profile.id,
-          full_name: profile.full_name,
-          role: profile.role,
-        })
-        setLogs(history)
+        try {
+          const history = await getCallLogs(next.id, {
+            id: profile.id,
+            full_name: profile.full_name,
+            role: profile.role,
+          })
+          setLogs(history)
+        } catch {
+          setLogs([])
+        }
       } catch (error) {
-        toast.error(errorMessage(error))
+        const msg = errorMessage(error)
+        setCompany(null)
+        setLogs([])
+        setEmpty(false)
+        setLoadError(msg)
+        toast.error(msg)
       } finally {
         setLoading(false)
       }
@@ -105,10 +121,21 @@ export function NextCompanyMode({ open, profile, onClose }: NextCompanyModeProps
         note: note.trim() || null,
         callbackAt,
       })
-      toast.success('Esito registrato', {
-        label: 'Annulla',
-        onClick: () => undo.mutate(result.log.id),
-      })
+      onOutcomeSaved?.(outcome)
+      if (outcome === 'accettato') {
+        rememberAcceptedReturn()
+        toast.success('Azienda accettata. Resta in Accettato anche se non fissi la call.')
+      } else if (outcome === 'non_risponde') {
+        toast.success('Non risponde. La trovi in Da richiamare.', {
+          label: 'Annulla',
+          onClick: () => undo.mutate(result.log.id),
+        })
+      } else {
+        toast.success('Esito registrato', {
+          label: 'Annulla',
+          onClick: () => undo.mutate(result.log.id),
+        })
+      }
       if (outcome === 'accettato') {
         onClose()
         void navigate(`/calendario?companyId=${encodeURIComponent(company.id)}`)
@@ -133,7 +160,7 @@ export function NextCompanyMode({ open, profile, onClose }: NextCompanyModeProps
       <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">Prossima azienda</p>
-          <p className="text-sm text-muted">Priorità: richiami → riprovare → pool</p>
+          <p className="text-sm text-muted">Priorità: richiami → da chiamare → pool</p>
         </div>
         <button
           type="button"
@@ -152,7 +179,20 @@ export function NextCompanyMode({ open, profile, onClose }: NextCompanyModeProps
           </div>
         ) : null}
 
-        {empty ? (
+        {loadError ? (
+          <div className="mx-auto max-w-md py-16 text-center">
+            <p className="text-lg font-semibold text-ink">Errore nel caricamento</p>
+            <p className="mt-2 text-[15px] text-danger-fg">{loadError}</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              <Button onClick={() => void loadNext(skipIds)}>Riprova</Button>
+              <Button variant="secondary" onClick={onClose}>
+                Chiudi
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
+        {empty && !loadError ? (
           <div className="mx-auto max-w-md py-16 text-center">
             <p className="text-lg font-semibold text-ink">Nessuna azienda da chiamare</p>
             <p className="mt-2 text-[15px] text-muted">Hai completato la coda prioritaria.</p>
@@ -188,6 +228,7 @@ export function NextCompanyMode({ open, profile, onClose }: NextCompanyModeProps
 
             <CompanyContactActions
               phone={company.phone}
+              phoneE164={company.phone_e164}
               email={company.email}
               website={company.website}
               hugeCall
@@ -198,7 +239,7 @@ export function NextCompanyMode({ open, profile, onClose }: NextCompanyModeProps
                 <p className="text-xs font-semibold uppercase tracking-[0.06em] text-primary-700">Ultima nota</p>
                 <p className="mt-1 text-[15px] text-ink">{lastNote.body}</p>
                 <p className="mt-1 text-xs text-muted">
-                  {lastNote.author_name} · {formatDateTime(lastNote.created_at)}
+                  {displayAuthorName(lastNote.author_id, lastNote.author_name, people)} · {formatDateTime(lastNote.created_at)}
                 </p>
               </div>
             ) : null}

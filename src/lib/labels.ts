@@ -5,6 +5,7 @@ const statusLabels: Record<CompanyStatus, string> = {
   non_risponde: 'Non risponde',
   da_richiamare: 'Da richiamare',
   accettato: 'Accettato',
+  pagato: 'Pagato',
   rifiutato: 'Rifiutato',
   numero_errato: 'Numero errato',
 }
