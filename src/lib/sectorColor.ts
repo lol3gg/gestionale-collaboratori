@@ -33,8 +33,8 @@ export function contrastRatio(a: string, b: string): number {
 
 /** Accento di brand per settore (UI sobria, dettagli mirati). */
 export const SECTOR_ACCENT_BY_SLUG: Record<string, string> = {
-  'centri-estetici': '#DB6B9A',
-  edilizia: '#E8873A',
+  'centri-estetici': '#FF4DA6',
+  edilizia: '#FF7A12',
 }
 
 export function sectorAccentHex(slug: string, fallback: string): string {
