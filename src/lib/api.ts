@@ -1018,6 +1018,22 @@ export async function getNextCompany(skipIds: string[] = []): Promise<Company | 
   return getCompany(mapped.id).catch(() => mapped)
 }
 
+async function applyNewLoginPassword(newPassword: string): Promise<void> {
+  const client = db()
+  const { error } = await client.auth.updateUser({ password: newPassword })
+  throwQuery(error)
+  const { error: saveError } = await client.rpc('save_my_login_password', { p_password: newPassword })
+  throwQuery(saveError)
+}
+
+/** Sessione attiva: non serve la password attuale (es. l’hai dimenticata ma sei ancora dentro). */
+export async function setNewLoginPassword(newPassword: string): Promise<void> {
+  const { data: userData, error: userError } = await db().auth.getUser()
+  throwQuery(userError)
+  if (!userData.user) throw new Error('Sessione non valida')
+  await applyNewLoginPassword(newPassword)
+}
+
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   const client = db()
   const { data: userData, error: userError } = await client.auth.getUser()
@@ -1031,11 +1047,14 @@ export async function changePassword(currentPassword: string, newPassword: strin
   })
   if (reauthError) throw new Error(mapAuthError(reauthError.message) || 'Password attuale non corretta')
 
-  const { error } = await client.auth.updateUser({ password: newPassword })
-  throwQuery(error)
+  await applyNewLoginPassword(newPassword)
+}
 
-  const { error: saveError } = await client.rpc('save_my_login_password', { p_password: newPassword })
-  throwQuery(saveError)
+export async function requestPasswordReset(email: string): Promise<void> {
+  const trimmed = email.trim().toLowerCase()
+  const redirectTo = `${window.location.origin}/login`
+  const { error } = await db().auth.resetPasswordForEmail(trimmed, { redirectTo })
+  throwQuery(error)
 }
 
 export async function fetchMyLoginPassword(): Promise<string | null> {
