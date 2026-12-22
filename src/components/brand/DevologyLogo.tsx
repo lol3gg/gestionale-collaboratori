@@ -1,4 +1,8 @@
 import { useId } from 'react'
+import { SECTOR_ACCENT_BY_SLUG } from '../../lib/sectorColor'
+
+const LOGO_ORANGE = SECTOR_ACCENT_BY_SLUG.edilizia
+const LOGO_PINK = SECTOR_ACCENT_BY_SLUG['centri-estetici']
 
 type DevologyLogoProps = {
   className?: string
@@ -31,10 +35,11 @@ export function DevologyLogo({
       >
         <svg viewBox="0 0 64 64" className="h-full w-full" fill="none">
           <defs>
-            <linearGradient id={bgId} x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
-              <stop stopColor="#0A0A0A" />
-              <stop offset="0.42" stopColor="#262626" />
-              <stop offset="1" stopColor="#525252" />
+            <linearGradient id={bgId} x1="0" y1="32" x2="64" y2="32" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor="#E85F00" />
+              <stop offset="0.5" stopColor={LOGO_ORANGE} />
+              <stop offset="0.5" stopColor={LOGO_PINK} />
+              <stop offset="1" stopColor="#E8167A" />
             </linearGradient>
             <linearGradient id={rimId} x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
               <stop stopColor="#FFFFFF" stopOpacity="0.35" />
@@ -75,16 +80,16 @@ export function DevologyLogo({
           {/* Network arc (collaboratori) */}
           <path
             d="M42 18c6.5 4.2 9.8 11.4 8.6 19.2"
-            stroke="#D4D4D4"
-            strokeOpacity="0.55"
+            stroke={LOGO_PINK}
+            strokeOpacity="0.65"
             strokeWidth="1.4"
             strokeLinecap="round"
             className="logo-orbit"
           />
           <path
             d="M44.5 15.5c8.2 5.4 12.2 14.4 10.4 23.8"
-            stroke="#A3A3A3"
-            strokeOpacity="0.28"
+            stroke={LOGO_ORANGE}
+            strokeOpacity="0.45"
             strokeWidth="1.2"
             strokeLinecap="round"
             strokeDasharray="2.5 3.5"
