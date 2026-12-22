@@ -669,6 +669,7 @@ export async function getExplanationBookings(): Promise<ExplanationBooking[]> {
   const { data, error } = await db()
     .from('explanation_bookings')
     .select('id, company_id, user_id, starts_at, ends_at, whatsapp_phone, created_at, settore_id, settori(colore)')
+    .eq('settore_id', readActiveSettoreId())
     .order('starts_at', { ascending: true })
   throwQuery(error)
   return (data ?? []).map((row) => {

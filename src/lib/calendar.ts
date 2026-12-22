@@ -1,8 +1,16 @@
+import type { CalendarConfig } from './calendarConfig'
+
+export { calendarConfigForSlug, calendarWeekdaysLabel, type CalendarConfig } from './calendarConfig'
+
+/** @deprecated Usa `calendarConfigForSlug`. */
 export const EXPLANATION_MINUTES = 45
+/** @deprecated Usa `calendarConfigForSlug`. */
 export const DAY_START_MINUTES = 17 * 60 + 30
+/** @deprecated Usa `calendarConfigForSlug`. */
 export const DAY_END_MINUTES = 19 * 60 + 30
-/** Finestra in cui l’admin può aggiungere orari extra (oltre i predefiniti). */
+/** @deprecated Usa `calendarConfigForSlug`. */
 export const EXTRA_SLOT_EARLIEST = 8 * 60
+/** @deprecated Usa `calendarConfigForSlug`. */
 export const EXTRA_SLOT_LATEST = 21 * 60
 export const ROME_TZ = 'Europe/Rome'
 
@@ -28,10 +36,14 @@ export type BlockedSlotLike = {
   start_min: number
 }
 
-export function explanationSlots(): SlotMinutes[] {
+export function explanationSlots(cfg: CalendarConfig): SlotMinutes[] {
   const slots: SlotMinutes[] = []
-  for (let start = DAY_START_MINUTES; start + EXPLANATION_MINUTES <= DAY_END_MINUTES; start += EXPLANATION_MINUTES) {
-    slots.push({ startMin: start, endMin: start + EXPLANATION_MINUTES })
+  for (
+    let start = cfg.dayStartMinutes;
+    start + cfg.explanationMinutes <= cfg.dayEndMinutes;
+    start += cfg.explanationMinutes
+  ) {
+    slots.push({ startMin: start, endMin: start + cfg.explanationMinutes })
   }
   return slots
 }
@@ -102,7 +114,6 @@ export function romeParts(date: Date): {
 export function romeLocalToUtc(dateKey: string, startMin: number): Date {
   const hour = Math.floor(startMin / 60)
   const minute = startMin % 60
-  // Stima iniziale (CET/CEST), poi raffina confrontando le parti Rome
   let utc = Date.parse(`${dateKey}T${pad2(hour)}:${pad2(minute)}:00+01:00`)
   if (Number.isNaN(utc)) throw new Error('Data non valida')
 
@@ -156,10 +167,16 @@ export function isWeekendRome(date: Date): boolean {
   return weekday === 0 || weekday === 6
 }
 
-export function slotBounds(day: Date, slot: SlotMinutes): { starts: Date; ends: Date } {
+export function isCalendarDayActive(day: Date, cfg: CalendarConfig): boolean {
+  if (isWeekendRome(day)) return false
+  const weekday = romeParts(day).weekday
+  return cfg.weekdays.includes(weekday)
+}
+
+export function slotBounds(day: Date, slot: SlotMinutes, cfg: CalendarConfig): { starts: Date; ends: Date } {
   const key = localDateKey(day)
   const starts = romeLocalToUtc(key, slot.startMin)
-  const ends = new Date(starts.getTime() + EXPLANATION_MINUTES * 60 * 1000)
+  const ends = new Date(starts.getTime() + cfg.explanationMinutes * 60 * 1000)
   return { starts, ends }
 }
 
@@ -170,14 +187,15 @@ export function rangesOverlap(aStart: number, aEnd: number, bStart: number, bEnd
 export function slotsForDay(
   day: Date,
   extras: ExtraSlotLike[],
-  blocked: BlockedSlotLike[] = [],
+  blocked: BlockedSlotLike[],
+  cfg: CalendarConfig,
 ): DaySlot[] {
-  if (isWeekendRome(day)) return []
+  if (!isCalendarDayActive(day, cfg)) return []
   const key = localDateKey(day)
   const blockedMins = new Set(
     blocked.filter((item) => item.date_key === key).map((item) => item.start_min),
   )
-  const base: DaySlot[] = explanationSlots()
+  const base: DaySlot[] = explanationSlots(cfg)
     .filter((slot) => !blockedMins.has(slot.startMin))
     .map((slot) => ({
       ...slot,
@@ -187,7 +205,7 @@ export function slotsForDay(
     .filter((item) => item.date_key === key && !blockedMins.has(item.start_min))
     .map((item) => ({
       startMin: item.start_min,
-      endMin: item.start_min + EXPLANATION_MINUTES,
+      endMin: item.start_min + cfg.explanationMinutes,
       isExtra: true,
       extraId: item.id,
     }))
@@ -207,30 +225,36 @@ export function blockedSlotsForDay(day: Date, blocked: BlockedSlotLike[]): Block
     .sort((left, right) => left.start_min - right.start_min)
 }
 
-export function assertExtraSlot(day: Date, startMin: number, existing: DaySlot[]): SlotMinutes {
-  if (isWeekendRome(day)) {
-    throw new Error('Non si possono fissare call il sabato e la domenica')
+export function assertExtraSlot(day: Date, startMin: number, existing: DaySlot[], cfg: CalendarConfig): SlotMinutes {
+  if (!isCalendarDayActive(day, cfg)) {
+    throw new Error('In questo giorno non ci sono call disponibili')
   }
   if (!Number.isInteger(startMin) || startMin % 15 !== 0) {
     throw new Error('Scegli un orario a intervalli di 15 minuti')
   }
-  if (startMin < EXTRA_SLOT_EARLIEST || startMin + EXPLANATION_MINUTES > EXTRA_SLOT_LATEST) {
-    throw new Error(`L’orario deve stare tra ${formatClock(EXTRA_SLOT_EARLIEST)} e ${formatClock(EXTRA_SLOT_LATEST)}`)
+  if (startMin < cfg.extraSlotEarliest || startMin + cfg.explanationMinutes > cfg.extraSlotLatest) {
+    throw new Error(
+      `L’orario deve stare tra ${formatClock(cfg.extraSlotEarliest)} e ${formatClock(cfg.extraSlotLatest)}`,
+    )
   }
   if (startOfLocalDay(day).getTime() < startOfLocalDay(new Date()).getTime()) {
     throw new Error('Non puoi aggiungere orari in un giorno passato')
   }
-  const endMin = startMin + EXPLANATION_MINUTES
+  const endMin = startMin + cfg.explanationMinutes
   const overlaps = existing.some((slot) => rangesOverlap(startMin, endMin, slot.startMin, slot.endMin))
   if (overlaps) throw new Error('Questo orario si sovrappone a uno già presente')
   return { startMin, endMin }
 }
 
-export function assertBookableSlot(startsAt: string, allowedStartMins: number[]): { starts: Date; ends: Date } {
+export function assertBookableSlot(
+  startsAt: string,
+  allowedStartMins: number[],
+  cfg: CalendarConfig,
+): { starts: Date; ends: Date } {
   const starts = new Date(startsAt)
   if (Number.isNaN(starts.getTime())) throw new Error('Orario non valido')
-  if (isWeekendRome(starts)) {
-    throw new Error('Non si possono fissare call il sabato e la domenica')
+  if (!isCalendarDayActive(starts, cfg)) {
+    throw new Error('In questo giorno non ci sono call disponibili')
   }
   const p = romeParts(starts)
   if (p.second !== 0) throw new Error('Orario non valido')
@@ -238,7 +262,7 @@ export function assertBookableSlot(startsAt: string, allowedStartMins: number[])
   if (!allowedStartMins.includes(startMin)) {
     throw new Error('Questo orario non rientra nella disponibilità')
   }
-  const ends = new Date(starts.getTime() + EXPLANATION_MINUTES * 60 * 1000)
+  const ends = new Date(starts.getTime() + cfg.explanationMinutes * 60 * 1000)
   if (starts.getTime() <= Date.now()) throw new Error('Non puoi prenotare un orario già passato')
   return { starts, ends }
 }

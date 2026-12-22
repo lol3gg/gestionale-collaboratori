@@ -23,21 +23,22 @@ import { useBookableCompanies, useCompaniesByIds } from '../hooks/useCompanies'
 import { usePeople } from '../hooks/useCollaborators'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { useProfile } from '../hooks/useProfile'
+import { useSector } from '../lib/sector'
 import {
-  EXTRA_SLOT_EARLIEST,
-  EXTRA_SLOT_LATEST,
-  EXPLANATION_MINUTES,
   addDays,
   blockedSlotsForDay,
+  calendarConfigForSlug,
+  calendarWeekdaysLabel,
   formatClock,
+  isCalendarDayActive,
   isSameLocalDay,
-  isWeekendRome,
   localDateKey,
   mondayOf,
   parseClockToMinutes,
   slotBounds,
   slotsForDay,
   startOfLocalDay,
+  type CalendarConfig,
   type DaySlot,
 } from '../lib/calendar'
 import { forceUnlockBodyScroll } from '../lib/bodyScrollLock'
@@ -67,8 +68,13 @@ function callLinkMessage(startsAt: string, companyName: string | undefined): str
   return `Ciao, la call${who} è fissata per ${when}. Ti mando qui il link.`
 }
 
-function bookingOn(bookings: ExplanationBooking[], day: Date, slot: DaySlot): ExplanationBooking | null {
-  const { starts } = slotBounds(day, slot)
+function bookingOn(
+  bookings: ExplanationBooking[],
+  day: Date,
+  slot: DaySlot,
+  cfg: CalendarConfig,
+): ExplanationBooking | null {
+  const { starts } = slotBounds(day, slot, cfg)
   return bookings.find((booking) => new Date(booking.starts_at).getTime() === starts.getTime()) ?? null
 }
 
@@ -76,8 +82,9 @@ function occupiedOn(
   slots: { starts_at: string; ends_at: string }[],
   day: Date,
   slot: DaySlot,
+  cfg: CalendarConfig,
 ): boolean {
-  const bounds = slotBounds(day, slot)
+  const bounds = slotBounds(day, slot, cfg)
   const startMs = bounds.starts.getTime()
   const endMs = bounds.ends.getTime()
   return slots.some((item) => {
@@ -89,6 +96,8 @@ function occupiedOn(
 
 export function CalendarioPage() {
   const { profile, loading } = useProfile()
+  const { active } = useSector()
+  const calendarCfg = useMemo(() => calendarConfigForSlug(active?.slug), [active?.slug])
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const preferredCompanyId = searchParams.get('companyId') ?? ''
@@ -132,10 +141,9 @@ export function CalendarioPage() {
   const days = useMemo(
     () =>
       Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)).filter(
-        (day) =>
-          startOfLocalDay(day).getTime() >= todayMs && !isWeekendRome(day),
+        (day) => startOfLocalDay(day).getTime() >= todayMs && isCalendarDayActive(day, calendarCfg),
       ),
-    [weekStart, todayMs],
+    [weekStart, todayMs, calendarCfg],
   )
   const canGoPrev = weekStart.getTime() > currentWeekStart.getTime()
   const bookable = useMemo(() => bookableQuery.data ?? [], [bookableQuery.data])
@@ -160,9 +168,18 @@ export function CalendarioPage() {
   const extras = extrasQuery.data ?? []
   const blocked = blockedQuery.data ?? []
   const isAdmin = profile?.role === 'admin'
-  const defaultSlotsLabel = slotsForDay(todayStart, [], [])
+  const sampleDay = useMemo(() => {
+    for (let index = 0; index < 7; index += 1) {
+      const day = addDays(weekStart, index)
+      if (isCalendarDayActive(day, calendarCfg)) return day
+    }
+    return weekStart
+  }, [weekStart, calendarCfg])
+  const defaultSlotsLabel = slotsForDay(sampleDay, [], [], calendarCfg)
     .map((slot) => `${formatClock(slot.startMin)}–${formatClock(slot.endMin)}`)
     .join(' e ')
+  const weekdaysLabel = calendarWeekdaysLabel(calendarCfg)
+  const minutes = calendarCfg.explanationMinutes
 
   useEffect(() => {
     if (!preferredCompanyId) return
@@ -174,7 +191,7 @@ export function CalendarioPage() {
   }, [])
 
   function openDraft(day: Date, slot: DaySlot) {
-    const bounds = slotBounds(day, slot)
+    const bounds = slotBounds(day, slot, calendarCfg)
     const preferred = preferredCompanyId ? companyById.get(preferredCompanyId) : undefined
     const first = preferred ?? bookable[0]
     setCompanyId(first?.id ?? '')
@@ -187,7 +204,7 @@ export function CalendarioPage() {
   }
 
   function openExtraDraft(day: Date) {
-    setExtraDraft({ day, time: '16:00' })
+    setExtraDraft({ day, time: formatClock(calendarCfg.dayStartMinutes) })
   }
 
   const calendarPending =
@@ -243,8 +260,8 @@ export function CalendarioPage() {
         title="Calendario"
         description={
           isAdmin
-            ? 'Disponibilità per le call di spiegazione. Ogni call dura 45 minuti. Puoi aggiungere orari extra o annullare gli slot liberi così i collaboratori non li vedono.'
-            : 'Fissa una call di spiegazione con l’admin. Ogni call dura 45 minuti.'
+            ? `Disponibilità per le call di spiegazione. Ogni call dura ${minutes} minuti. Puoi aggiungere orari extra o annullare gli slot liberi così i collaboratori non li vedono.`
+            : `Fissa una call di spiegazione con l’admin. Ogni call dura ${minutes} minuti.`
         }
       />
 
@@ -315,10 +332,10 @@ export function CalendarioPage() {
       </div>
 
       <p className="mb-4 text-[15px] text-muted">
-        Orari predefiniti dal lunedì al venerdì: {defaultSlotsLabel}. Sabato e domenica non si fissano call.
+        Orari predefiniti {weekdaysLabel}: {defaultSlotsLabel}. Sabato e domenica non si fissano call.
         Un orario già preso non si può riusare.
         {isAdmin
-          ? ` Come admin puoi aggiungere altri slot (da ${formatClock(EXTRA_SLOT_EARLIEST)} a ${formatClock(EXTRA_SLOT_LATEST)}, durata ${EXPLANATION_MINUTES} minuti) oppure annullare quelli liberi.`
+          ? ` Come admin puoi aggiungere altri slot (da ${formatClock(calendarCfg.extraSlotEarliest)} a ${formatClock(calendarCfg.extraSlotLatest)}, durata ${minutes} minuti) oppure annullare quelli liberi.`
           : ''}
       </p>
 
@@ -330,10 +347,12 @@ export function CalendarioPage() {
           />
         ) : null}
         {days.map((day) => {
-          const daySlots = slotsForDay(day, extras, blocked)
+          const daySlots = slotsForDay(day, extras, blocked, calendarCfg)
           const dayBlocked = isAdmin ? blockedSlotsForDay(day, blocked) : []
           const taken = daySlots.filter(
-            (slot) => bookingOn(bookings, day, slot) || occupiedOn(occupied, day, slot),
+            (slot) =>
+              bookingOn(bookings, day, slot, calendarCfg) ||
+              occupiedOn(occupied, day, slot, calendarCfg),
           ).length
           const capacity = daySlots.length
           const full = capacity > 0 && taken >= capacity
@@ -359,9 +378,9 @@ export function CalendarioPage() {
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 {daySlots.map((slot) => {
-                  const booking = bookingOn(bookings, day, slot)
-                  const blockedByOther = !booking && occupiedOn(occupied, day, slot)
-                  const bounds = slotBounds(day, slot)
+                  const booking = bookingOn(bookings, day, slot, calendarCfg)
+                  const blockedByOther = !booking && occupiedOn(occupied, day, slot, calendarCfg)
+                  const bounds = slotBounds(day, slot, calendarCfg)
                   const past = bounds.starts.getTime() <= Date.now()
                   const clock = `${formatClock(slot.startMin)}–${formatClock(slot.endMin)}`
                   const mine = booking?.user_id === profile.id
@@ -479,7 +498,7 @@ export function CalendarioPage() {
                   )
                 })}
                 {dayBlocked.map((item) => {
-                  const clock = `${formatClock(item.start_min)}–${formatClock(item.start_min + EXPLANATION_MINUTES)}`
+                  const clock = `${formatClock(item.start_min)}–${formatClock(item.start_min + minutes)}`
                   return (
                     <div
                       key={item.id}
@@ -610,7 +629,7 @@ export function CalendarioPage() {
         title="Aggiungi orario"
         description={
           extraDraft
-            ? `${slotTitle.format(extraDraft.day)} · durata ${EXPLANATION_MINUTES} minuti`
+            ? `${slotTitle.format(extraDraft.day)} · durata ${minutes} minuti`
             : undefined
         }
         onClose={() => setExtraDraft(null)}
@@ -642,15 +661,16 @@ export function CalendarioPage() {
             label="Ora di inizio"
             type="time"
             step={900}
-            min={formatClock(EXTRA_SLOT_EARLIEST)}
-            max={formatClock(EXTRA_SLOT_LATEST - EXPLANATION_MINUTES)}
+            min={formatClock(calendarCfg.extraSlotEarliest)}
+            max={formatClock(calendarCfg.extraSlotLatest - minutes)}
             value={extraDraft?.time ?? ''}
             onChange={(event) =>
               setExtraDraft((current) => (current ? { ...current, time: event.target.value } : current))
             }
           />
           <p className="text-sm text-muted">
-            Tra {formatClock(EXTRA_SLOT_EARLIEST)} e {formatClock(EXTRA_SLOT_LATEST - EXPLANATION_MINUTES)}, a
+            Tra {formatClock(calendarCfg.extraSlotEarliest)} e{' '}
+            {formatClock(calendarCfg.extraSlotLatest - minutes)}, a
             scatti di 15 minuti.
           </p>
         </div>
