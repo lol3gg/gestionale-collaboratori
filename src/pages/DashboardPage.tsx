@@ -6,6 +6,7 @@ import { EmptyState } from '../components/ui/EmptyState'
 import { Spinner } from '../components/ui/Spinner'
 import { useDashboardStats } from '../hooks/useDashboard'
 import { useProfile } from '../hooks/useProfile'
+import { useActiveSettoreId, useSector } from '../lib/sector'
 import { formatCallbackTime } from '../lib/callbacks'
 import { telHref } from '../lib/phone'
 import { statusLabel } from '../lib/labels'
@@ -128,9 +129,12 @@ function GoalBar({ current, goal }: { current: number; goal: number }) {
 
 export function DashboardPage() {
   const { profile, loading } = useProfile()
+  const settoreId = useActiveSettoreId()
+  const sectorReady = useSector().ready
   const query = useDashboardStats(profile)
+  const statsLoading = Boolean(settoreId) && query.isPending && !query.data
 
-  if (loading || !profile || query.isPending) {
+  if (loading || !profile || !sectorReady || statsLoading) {
     return (
       <section>
         <PageHeader title="Dashboard" />
@@ -138,6 +142,19 @@ export function DashboardPage() {
           <Spinner className="h-8 w-8 text-primary-600" />
           <p className="text-sm text-muted">Caricamento…</p>
         </div>
+      </section>
+    )
+  }
+
+  if (!settoreId) {
+    return (
+      <section>
+        <PageHeader title="Dashboard" />
+        <EmptyState
+          title="Settore non disponibile"
+          description="Non è stato possibile caricare Edilizia o Centri estetici. Ricarica la pagina o contatta il supporto."
+          action={<Button onClick={() => window.location.reload()}>Ricarica</Button>}
+        />
       </section>
     )
   }
