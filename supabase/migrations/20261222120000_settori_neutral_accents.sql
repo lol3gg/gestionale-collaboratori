@@ -1,8 +1,8 @@
 -- Accenti UI: rosa centri estetici, arancione edilizia (base neutra in app).
 update public.settori
-set colore = '#D97B3D'
+set colore = '#FF7A12'
 where slug = 'edilizia';
 
 update public.settori
-set colore = '#D4729A'
+set colore = '#FF4DA6'
 where slug = 'centri-estetici';
