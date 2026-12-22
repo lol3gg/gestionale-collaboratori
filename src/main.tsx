@@ -9,6 +9,25 @@ import { SectorProvider } from './lib/sector'
 import { ThemeProvider } from './theme/ThemeProvider'
 import './index.css'
 
+/** Bump when manifest/icon query (?v=) changes so installed PWAs pick up new assets. */
+const ASSET_VERSION = '6'
+
+try {
+  const assetKey = 'gc-assets-v'
+  const previous = localStorage.getItem(assetKey)
+  if (previous && previous !== ASSET_VERSION) {
+    localStorage.setItem(assetKey, ASSET_VERSION)
+    const installed =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true
+    if (installed) window.location.reload()
+  } else if (!previous) {
+    localStorage.setItem(assetKey, ASSET_VERSION)
+  }
+} catch {
+  /* ignore */
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
