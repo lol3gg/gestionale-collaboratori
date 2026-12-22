@@ -96,7 +96,7 @@ function occupiedOn(
 
 export function CalendarioPage() {
   const { profile, loading } = useProfile()
-  const { active } = useSector()
+  const { active, ready: sectorReady } = useSector()
   const calendarCfg = useMemo(() => calendarConfigForSlug(active?.slug), [active?.slug])
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -210,6 +210,7 @@ export function CalendarioPage() {
   const calendarPending =
     loading ||
     !profile ||
+    !sectorReady ||
     (bookingsQuery.isPending && !bookingsQuery.data) ||
     (extrasQuery.isPending && !extrasQuery.data) ||
     (blockedQuery.isPending && !blockedQuery.data)

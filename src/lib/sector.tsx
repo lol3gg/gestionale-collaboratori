@@ -132,6 +132,19 @@ export function SectorProvider({ children }: { children: ReactNode }) {
   }, [profile, userId])
 
   useEffect(() => {
+    if (!userId) return
+    try {
+      const stored = localStorage.getItem(storageKey(userId))
+      if (stored) {
+        currentSettoreId = stored
+        setActiveIdState((previous) => previous ?? stored)
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [userId])
+
+  useEffect(() => {
     void reload()
   }, [reload])
 

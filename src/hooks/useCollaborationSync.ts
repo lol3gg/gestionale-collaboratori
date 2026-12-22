@@ -24,7 +24,7 @@ export function useCollaborationSync(profile: Profile | null) {
         void queryClient.invalidateQueries({ queryKey: ['companies'], refetchType: 'active' })
         void queryClient.invalidateQueries({ queryKey: ['company'], refetchType: 'active' })
         void queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' })
-        void queryClient.invalidateQueries({ queryKey: queryKeys.bookings, refetchType: 'active' })
+        void queryClient.invalidateQueries({ queryKey: ['explanation-bookings'], refetchType: 'active' })
         void queryClient.invalidateQueries({ queryKey: queryKeys.extraSlots, refetchType: 'active' })
         void queryClient.invalidateQueries({ queryKey: queryKeys.blockedSlots, refetchType: 'active' })
       }, 1800)

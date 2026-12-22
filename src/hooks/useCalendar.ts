@@ -15,6 +15,7 @@ import {
   removeExplanationExtraSlot,
   unblockExplanationSlot,
 } from '../lib/api'
+import { useActiveSettoreId, useSector } from '../lib/sector'
 import { errorMessage } from '../lib/validators'
 import type {
   Actor,
@@ -32,7 +33,7 @@ function useRefreshCalendar() {
   const queryClient = useQueryClient()
   return async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.bookings }),
+      queryClient.invalidateQueries({ queryKey: ['explanation-bookings'] }),
       queryClient.invalidateQueries({ queryKey: queryKeys.extraSlots }),
       queryClient.invalidateQueries({ queryKey: queryKeys.blockedSlots }),
     ])
@@ -40,10 +41,12 @@ function useRefreshCalendar() {
 }
 
 export function useExplanationBookings(profile: Profile | null) {
+  const settoreId = useActiveSettoreId()
+  const sectorReady = useSector().ready
   return useQuery({
-    queryKey: queryKeys.bookings,
+    queryKey: settoreId ? queryKeys.bookings(settoreId) : ['explanation-bookings', 'pending'],
     queryFn: () => getExplanationBookings(),
-    enabled: profile !== null,
+    enabled: profile !== null && sectorReady && Boolean(settoreId),
     placeholderData: keepPreviousData,
     refetchInterval: 45_000,
     refetchOnWindowFocus: true,

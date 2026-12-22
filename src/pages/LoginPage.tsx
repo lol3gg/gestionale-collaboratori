@@ -39,7 +39,13 @@ export function LoginPage() {
       setStep('recovery')
       setRecoveryReady(true)
     }
-    const { data } = getSupabase().auth.onAuthStateChange((event) => {
+    let client: ReturnType<typeof getSupabase>
+    try {
+      client = getSupabase()
+    } catch {
+      return
+    }
+    const { data } = client.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') {
         setStep('recovery')
         setRecoveryReady(true)

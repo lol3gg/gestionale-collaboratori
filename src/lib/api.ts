@@ -75,7 +75,7 @@ export const queryKeys = {
   callQueue: (settoreId: string, userId: string, params?: unknown) =>
     ['call-queue', settoreId, userId, params ?? 'default'] as const,
   callLogs: (settoreId: string, companyId: string) => ['call-logs', settoreId, companyId] as const,
-  bookings: ['explanation-bookings'] as const,
+  bookings: (settoreId: string) => ['explanation-bookings', settoreId] as const,
   occupiedSlots: (from: string, to: string) => ['slot-occupati', from, to] as const,
   company: (settoreId: string, id: string) => ['company', settoreId, id] as const,
   extraSlots: ['explanation-extra-slots'] as const,
