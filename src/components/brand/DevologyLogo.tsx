@@ -36,7 +36,7 @@ export function DevologyLogo({
         <svg viewBox="0 0 64 64" className="h-full w-full" fill="none">
           <defs>
             <linearGradient id={bgId} x1="0" y1="64" x2="64" y2="0" gradientUnits="userSpaceOnUse">
-              <stop offset="0" stopColor="#E85F00" />
+              <stop offset="0" stopColor="#FF3D00" />
               <stop offset="0.48" stopColor={LOGO_ORANGE} />
               <stop offset="0.52" stopColor={LOGO_PINK} />
               <stop offset="1" stopColor="#E8167A" />

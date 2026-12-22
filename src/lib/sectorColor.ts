@@ -34,7 +34,7 @@ export function contrastRatio(a: string, b: string): number {
 /** Accento di brand per settore (UI sobria, dettagli mirati). */
 export const SECTOR_ACCENT_BY_SLUG: Record<string, string> = {
   'centri-estetici': '#FF4DA6',
-  edilizia: '#FF7A12',
+  edilizia: '#FF5500',
 }
 
 export function sectorAccentHex(slug: string, fallback: string): string {
@@ -78,11 +78,13 @@ function sectorGlow(hex: string, dark: boolean): string {
 }
 
 function actionButtonColors(hex: string, dark: boolean): { bg: string; hover: string; foreground: string } {
-  let bg = dark ? mix(hex, '#ffffff', 0.08) : mix(hex, '#000000', 0.1)
-  if (contrastRatio(bg, '#ffffff') < 4.5) {
-    bg = dark ? mix(hex, '#000000', 0.15) : mix(hex, '#000000', 0.22)
+  let bg = hex
+  if (dark) {
+    bg = mix(hex, '#ffffff', 0.05)
+  } else if (contrastRatio(hex, '#ffffff') < 4.5) {
+    bg = mix(hex, '#000000', 0.1)
   }
-  const hover = dark ? mix(bg, '#ffffff', 0.12) : mix(bg, '#000000', 0.14)
+  const hover = dark ? mix(bg, '#ffffff', 0.1) : mix(bg, '#000000', 0.07)
   const foreground = contrastRatio(bg, '#ffffff') >= 4.5 ? '#ffffff' : '#0a0a0a'
   return { bg, hover, foreground }
 }
