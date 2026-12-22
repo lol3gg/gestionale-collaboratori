@@ -3,10 +3,11 @@ import { Plus } from 'lucide-react'
 import {
   ActiveCollaboratorModal,
   ApproveCollaboratorModal,
+  CollaboratorSectorsModal,
+  CollaboratorSettoriCellButton,
   CreateCollaboratorModal,
   EditCollaboratorModal,
 } from '../components/collaborators/CollaboratorModals'
-import { SectorAccessToggles } from '../components/collaborators/SectorAccessToggles'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -18,7 +19,6 @@ import {
   useCollaborators,
   useDecideSignup,
   useDeleteCollaborator,
-  useSetCollaboratorSettori,
 } from '../hooks/useCollaborators'
 import { useSector } from '../lib/sector'
 import { useProfile } from '../hooks/useProfile'
@@ -33,6 +33,7 @@ type Dialog =
   | { type: 'edit'; collaborator: Collaborator }
   | { type: 'active'; collaborator: Collaborator }
   | { type: 'delete'; collaborator: Collaborator }
+  | { type: 'settori'; collaborator: Collaborator }
 
 type Filter = 'active' | 'all'
 
@@ -41,16 +42,15 @@ export function CollaboratoriPage() {
   const { settori } = useSector()
   const query = useCollaborators()
   const decide = useDecideSignup()
-  const setSettori = useSetCollaboratorSettori()
   const remove = useDeleteCollaborator()
   const [dialog, setDialog] = useState<Dialog>({ type: 'closed' })
   const [filter, setFilter] = useState<Filter>('active')
   const close = () => setDialog({ type: 'closed' })
 
-  const saveSettori = (collaborator: Collaborator, settoreIds: string[]) => {
+  const openSettori = (collaborator: Collaborator) => {
     if (profile?.id === collaborator.id) return
     if (collaborator.role === 'admin') return
-    void setSettori.mutate({ collaborator, settore_ids: settoreIds })
+    setDialog({ type: 'settori', collaborator })
   }
 
   const pending = useMemo(
@@ -101,28 +101,18 @@ export function CollaboratoriPage() {
       key: 'settori',
       header: 'Settori',
       hideOnMobile: true,
+      truncate: false,
       cell: (row) => {
         const self = profile?.id === row.id
         if (row.role === 'admin') {
           return <span className="text-xs text-muted">Tutti</span>
         }
         return (
-          <SectorAccessToggles
-            compact
+          <CollaboratorSettoriCellButton
+            collaborator={row}
             settori={settori}
-            selected={row.settore_ids}
             disabled={self}
-            saving={setSettori.isPending && setSettori.variables?.collaborator.id === row.id}
-            onChange={(ids) => {
-              if (ids.length === 0) return
-              if (
-                ids.length === row.settore_ids.length &&
-                ids.every((id) => row.settore_ids.includes(id))
-              ) {
-                return
-              }
-              saveSettori(row, ids)
-            }}
+            onConfigure={() => openSettori(row)}
           />
         )
       },
@@ -340,15 +330,11 @@ export function CollaboratoriPage() {
                   <div className="mt-4">
                     <p className="text-xs font-medium text-muted">Settori</p>
                     <div className="mt-2">
-                      <SectorAccessToggles
+                      <CollaboratorSettoriCellButton
+                        collaborator={row}
                         settori={settori}
-                        selected={row.settore_ids}
                         disabled={self}
-                        saving={setSettori.isPending && setSettori.variables?.collaborator.id === row.id}
-                        onChange={(ids) => {
-                          if (ids.length === 0) return
-                          saveSettori(row, ids)
-                        }}
+                        onConfigure={() => openSettori(row)}
                       />
                     </div>
                   </div>
@@ -400,6 +386,10 @@ export function CollaboratoriPage() {
       <CreateCollaboratorModal open={dialog.type === 'create'} onClose={close} />
       <ApproveCollaboratorModal
         collaborator={dialog.type === 'approve' ? dialog.collaborator : null}
+        onClose={close}
+      />
+      <CollaboratorSectorsModal
+        collaborator={dialog.type === 'settori' ? dialog.collaborator : null}
         onClose={close}
       />
       <EditCollaboratorModal

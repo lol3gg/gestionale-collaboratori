@@ -9,6 +9,8 @@ export type Column<T> = {
   mobileLabel?: string
   /** Hide this column from mobile cards */
   hideOnMobile?: boolean
+  /** Default true; set false for interactive cells (toggle, menu, …) */
+  truncate?: boolean
 }
 
 type TableProps<T> = {
@@ -90,7 +92,9 @@ export function Table<T>({
               >
                 {columns.map((column) => (
                   <td key={column.key} className={`px-2 py-2.5 text-ink ${column.className ?? ''}`}>
-                    <div className="min-w-0 truncate">{column.cell(row)}</div>
+                    <div className={`min-w-0 ${column.truncate !== false ? 'truncate' : ''}`}>
+                      {column.cell(row)}
+                    </div>
                   </td>
                 ))}
               </tr>

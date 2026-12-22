@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
-import { useSector } from '../../lib/sector'
+import { useSector, type Settore } from '../../lib/sector'
+import { sectorAccentHex } from '../../lib/sectorColor'
 import {
   useCreateCollaborator,
   useDecideSignup,
   useResetCollaboratorPassword,
   useSetCollaboratorActive,
+  useSetCollaboratorSettori,
   useUpdateCollaborator,
 } from '../../hooks/useCollaborators'
 import { SectorAccessToggles } from './SectorAccessToggles'
@@ -37,6 +39,121 @@ function SectorChecks({
       <SectorAccessToggles settori={settori} selected={selected} onChange={onChange} />
       {error ? <p className="text-sm text-danger-fg">{error}</p> : null}
     </fieldset>
+  )
+}
+
+export function CollaboratorSettoriCellButton({
+  collaborator,
+  settori,
+  disabled,
+  onConfigure,
+}: {
+  collaborator: Collaborator
+  settori: Settore[]
+  disabled?: boolean
+  onConfigure: () => void
+}) {
+  const assigned = settori.filter((item) => item.attivo && collaborator.settore_ids.includes(item.id))
+
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={(event) => {
+        event.stopPropagation()
+        onConfigure()
+      }}
+      className="flex w-full min-w-0 flex-col items-start gap-1 rounded-lg border border-transparent px-2 py-1.5 text-left transition hover:border-line hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50"
+      title="Gestisci settori"
+    >
+      <span className="flex flex-wrap gap-1">
+        {assigned.length === 0 ? (
+          <span className="text-xs font-medium text-muted">Nessun settore</span>
+        ) : (
+          assigned.map((item) => (
+            <span
+              key={item.id}
+              className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-white"
+              style={{ backgroundColor: sectorAccentHex(item.slug, item.colore) }}
+            >
+              {item.nome}
+            </span>
+          ))
+        )}
+      </span>
+      <span className="text-[11px] font-semibold text-primary-600 underline-offset-2 hover:underline">
+        {disabled ? '—' : 'Clicca per modificare'}
+      </span>
+    </button>
+  )
+}
+
+export function CollaboratorSectorsModal({
+  collaborator,
+  onClose,
+}: {
+  collaborator: Collaborator | null
+  onClose: () => void
+}) {
+  const { settori } = useSector()
+  const setSettori = useSetCollaboratorSettori()
+  const [settoreIds, setSettoreIds] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!collaborator) return
+    setSettoreIds(collaborator.settore_ids)
+    setError(null)
+  }, [collaborator])
+
+  const busy = setSettori.isPending
+
+  const save = () => {
+    if (!collaborator) return
+    if (settoreIds.length === 0) {
+      setError('Attiva almeno un settore, oppure disattiva l’account.')
+      return
+    }
+    setError(null)
+    void setSettori
+      .mutateAsync({ collaborator, settore_ids: settoreIds })
+      .then(() => onClose())
+      .catch(() => undefined)
+  }
+
+  return (
+    <Modal
+      open={collaborator !== null}
+      title="Settori autorizzati"
+      description={
+        collaborator
+          ? `Scegli a quali sezioni può accedere ${collaborator.full_name || collaborator.email}.`
+          : undefined
+      }
+      onClose={() => {
+        if (busy) return
+        onClose()
+      }}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>
+            Annulla
+          </Button>
+          <Button loading={busy} onClick={save}>
+            Salva settori
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-sm text-muted">
+          Come amministratore puoi attivare o disattivare <strong className="font-semibold text-ink">Edilizia</strong>{' '}
+          e <strong className="font-semibold text-ink">Centri estetici</strong> in qualsiasi momento.
+        </p>
+        <SectorAccessToggles settori={settori} selected={settoreIds} onChange={setSettoreIds} saving={busy} />
+        {error ? <p className="text-sm text-danger-fg">{error}</p> : null}
+      </div>
+    </Modal>
   )
 }
 
