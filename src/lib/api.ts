@@ -970,14 +970,7 @@ export async function setCollaboratorSettori(collaborator: Collaborator, settore
   if (settoreIds.length === 0) {
     throw new Error('Il collaboratore deve avere almeno un settore, oppure disattiva l’account')
   }
-  await invokeAdminUsers({
-    action: 'update',
-    user_id: collaborator.id,
-    full_name: collaborator.full_name,
-    role: collaborator.role,
-    email: collaborator.email,
-    settore_ids: settoreIds,
-  })
+  await syncCollaboratorSettori(collaborator.id, settoreIds)
   const people = await getCollaborators()
   const updated = people.find((person) => person.id === collaborator.id)
   if (!updated) throw new Error('Collaboratore non trovato')
