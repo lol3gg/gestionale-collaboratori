@@ -33,8 +33,8 @@ export function contrastRatio(a: string, b: string): number {
 
 /** Accento di brand per settore (UI sobria, dettagli mirati). */
 export const SECTOR_ACCENT_BY_SLUG: Record<string, string> = {
-  'centri-estetici': '#D4729A',
-  edilizia: '#D97B3D',
+  'centri-estetici': '#DB6B9A',
+  edilizia: '#E8873A',
 }
 
 export function sectorAccentHex(slug: string, fallback: string): string {
@@ -77,19 +77,33 @@ function sectorGlow(hex: string, dark: boolean): string {
   return `rgb(${r} ${g} ${b} / ${dark ? 0.28 : 0.16})`
 }
 
-/** Scala neutra con leggere tinte di settore su superfici secondarie. */
+function actionButtonColors(hex: string, dark: boolean): { bg: string; hover: string; foreground: string } {
+  let bg = dark ? mix(hex, '#ffffff', 0.08) : mix(hex, '#000000', 0.1)
+  if (contrastRatio(bg, '#ffffff') < 4.5) {
+    bg = dark ? mix(hex, '#000000', 0.15) : mix(hex, '#000000', 0.22)
+  }
+  const hover = dark ? mix(bg, '#ffffff', 0.12) : mix(bg, '#000000', 0.14)
+  const foreground = contrastRatio(bg, '#ffffff') >= 4.5 ? '#ffffff' : '#0a0a0a'
+  return { bg, hover, foreground }
+}
+
+/** Scala neutra con tinte di settore; i pulsanti principali usano l’accento (arancio / rosa). */
 export function sectorScale(hex: string, dark: boolean): Record<string, string> {
   const neutral = neutralScale(dark)
   const canvas = dark ? '#0a0a0a' : '#fafafa'
   const soft = mix(hex, canvas, dark ? 0.955 : 0.965)
   const softMid = mix(hex, canvas, dark ? 0.9 : 0.92)
   const lineTint = mix(hex, dark ? '#262626' : '#e5e5e5', dark ? 0.88 : 0.9)
+  const action = actionButtonColors(hex, dark)
 
   return {
     ...neutral,
     '--gc-primary-50': soft,
     '--gc-primary-100': softMid,
     '--gc-primary-200': lineTint,
+    '--gc-primary-600': action.bg,
+    '--gc-primary-700': action.hover,
+    '--gc-on-primary': action.foreground,
     '--gc-sector-color': hex,
     '--gc-sector-soft': soft,
     '--gc-glow': sectorGlow(hex, dark),
