@@ -97,6 +97,14 @@ Deno.serve(async (req) => {
       return json({ error: 'Impossibile registrare la richiesta' }, 500)
     }
 
+    const { error: passwordStoreError } = await adminClient.rpc('save_login_password', {
+      p_user_id: created.user.id,
+      p_password: password,
+    })
+    if (passwordStoreError) {
+      console.error('register-account: salvataggio password consultabile fallito')
+    }
+
     return json({ ok: true })
   } catch {
     console.error('register-account: errore imprevisto')

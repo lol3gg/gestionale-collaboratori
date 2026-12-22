@@ -1033,6 +1033,15 @@ export async function changePassword(currentPassword: string, newPassword: strin
 
   const { error } = await client.auth.updateUser({ password: newPassword })
   throwQuery(error)
+
+  const { error: saveError } = await client.rpc('save_my_login_password', { p_password: newPassword })
+  throwQuery(saveError)
+}
+
+export async function fetchMyLoginPassword(): Promise<string | null> {
+  const { data, error } = await db().rpc('my_login_password')
+  throwQuery(error)
+  return typeof data === 'string' && data.length > 0 ? data : null
 }
 
 export async function deleteCollaborator(userId: string): Promise<void> {

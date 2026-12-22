@@ -59,12 +59,12 @@ export function App() {
             <Route path="/calendario" element={<CalendarioPage />} />
             <Route path="/tutte-le-aziende" element={<TutteLeAziendePage />} />
             <Route path="/le-mie-aziende" element={<LeMieAziendePage />} />
+            <Route path="/impostazioni" element={<ImpostazioniPage />} />
             <Route path="/chiamate" element={<Navigate to="/le-mie-aziende" replace />} />
             <Route element={<RequireRole role="admin" />}>
               <Route path="/aziende" element={<AziendePage />} />
               <Route path="/ricerca" element={<RicercaPage />} />
               <Route path="/collaboratori" element={<CollaboratoriPage />} />
-              <Route path="/impostazioni" element={<ImpostazioniPage />} />
             </Route>
           </Route>
         </Route>

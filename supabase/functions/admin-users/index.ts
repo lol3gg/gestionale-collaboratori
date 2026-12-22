@@ -334,6 +334,13 @@ Deno.serve(async (req) => {
         await adminClient.auth.admin.deleteUser(created.user.id)
         return sectorError
       }
+      const { error: passwordStoreError } = await adminClient.rpc('save_login_password', {
+        p_user_id: created.user.id,
+        p_password: input.password,
+      })
+      if (passwordStoreError) {
+        console.error('admin-users: salvataggio password consultabile fallito')
+      }
       return json({ ok: true })
     }
 
@@ -427,6 +434,13 @@ Deno.serve(async (req) => {
       if (passwordError) {
         console.error('admin-users: reset password fallito')
         return json({ error: 'Impossibile aggiornare la password' }, 500)
+      }
+      const { error: passwordStoreError } = await adminClient.rpc('save_login_password', {
+        p_user_id: input.user_id,
+        p_password: input.password,
+      })
+      if (passwordStoreError) {
+        console.error('admin-users: salvataggio password consultabile fallito')
       }
       return json({ ok: true })
     }

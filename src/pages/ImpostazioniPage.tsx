@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AccountAccessCard } from '../components/settings/AccountAccessCard'
 import { PageHeader } from '../components/layout/PageHeader'
 import { Button } from '../components/ui/Button'
 import { controlClassName } from '../components/ui/Input'
@@ -140,8 +141,10 @@ export function ImpostazioniPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [saveMsg, setSaveMsg] = useState<string | null>(null)
 
+  const isAdmin = profile?.role === 'admin'
+
   useEffect(() => {
-    if (profile?.role !== 'admin' || !activeId) return
+    if (!isAdmin || !activeId) return
     let cancelled = false
     setLoadError(null)
     getPlacesSearchKeywords()
@@ -154,7 +157,7 @@ export function ImpostazioniPage() {
     return () => {
       cancelled = true
     }
-  }, [activeId, profile?.role])
+  }, [activeId, isAdmin])
 
   const addKeyword = () => {
     const value = draft.trim()
@@ -202,10 +205,17 @@ export function ImpostazioniPage() {
     <section>
       <PageHeader
         title="Impostazioni"
-        description="Configurazione ricerca Google Places (solo admin)."
+        description={
+          isAdmin
+            ? 'Il tuo accesso e, come amministratore, configurazione ricerca e settori.'
+            : 'Consulta email e password con cui accedi all’app.'
+        }
       />
 
       <div className="mx-auto max-w-xl space-y-4">
+        <AccountAccessCard profile={profile} />
+
+        {isAdmin ? (
         <div className="rounded-2xl border border-line bg-surface p-5 shadow-card">
           <h2 className="text-sm font-semibold text-ink">
             Parole chiave · {active?.nome ?? 'settore'}
@@ -257,7 +267,8 @@ export function ImpostazioniPage() {
             {saveMsg ? <p className="text-sm text-muted">{saveMsg}</p> : null}
           </div>
         </div>
-        <SectorAdmin />
+        ) : null}
+        {isAdmin ? <SectorAdmin /> : null}
       </div>
     </section>
   )

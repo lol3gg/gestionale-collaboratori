@@ -855,6 +855,14 @@ export type Database = {
         Args: { p_raw: string }
         Returns: string
       }
+      save_my_login_password: {
+        Args: { p_password: string }
+        Returns: undefined
+      }
+      my_login_password: {
+        Args: Record<string, never>
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

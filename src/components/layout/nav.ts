@@ -51,4 +51,5 @@ export const collaboratorNav: NavItem[] = [
     icon: ClipboardList,
     badge: 'callbacks',
   },
+  { to: '/impostazioni', label: 'Impostazioni', shortLabel: 'Account', icon: Settings },
 ]
